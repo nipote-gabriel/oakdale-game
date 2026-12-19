@@ -1,32 +1,35 @@
-# Oakdale Bestiary
+# Oakdale Bestiary: Hold'em
 
-A browser prototype of a monster battle card game: poker-style bluffing, collectible monsters and survival-style resource management. One human against an AI rival over 8 encounters.
+Monster collecting meets heads-up poker. Open `index.html` in a browser; there's no build step.
 
-Open `index.html` in a browser (no build step, no dependencies).
+## Rules in one minute
 
-## Layout
+- **Monsters** have one Power number (1–6) and a type. 🔥 Fire beats 🌿 Grove, Grove beats 🪨 Stone, Stone beats Fire.
+- **Your army:** 6 monsters, total Power ≤ 24. Both armies are public.
+- **Each hand:**
+  1. Blinds are posted. They rise every 4 hands: 1/2 → 2/4 → 3/6 → 5/10 → 8/16 → 12/24.
+  2. You're dealt 2 random monsters from your army and send one, face down.
+  3. Betting: check, bet, call, raise or fold. Every bet is the size of the big blind.
+  4. An Arena card is revealed: a matching type gets +1. Then a second round of betting.
+  5. Showdown: Power, +2 if your type beats theirs, +1 Arena. Higher total wins the pot. **The loser's monster dies** and its keeper pays the winner a bounty equal to its Power. A tie splits the pot and both fighters die.
+- **Folding** saves your monster (and keeps it secret) but loses your bets.
+- **You're out** when you have no supplies (blinded out) or no monsters.
+
+Each of your cards shows its chance of winning a showdown against the rival's team, using public information only.
+
+## Code
 
 | File | Purpose |
 |---|---|
-| `js/config.js` | All balance numbers: starting supplies, roster size, rating cap, rounds, upkeep rounds, commit limits, modifiers, dice/probability scaling. |
-| `js/data.js` | Monster, ability, tactic and environment definitions. Ability rules are small hooks so new cards need no engine changes. |
-| `js/engine.js` | Seeded, deterministic state machine (`Game`). Players `submit()` a payload per phase; AI payloads are computed from `viewFor(player)`, which strips hidden information. |
-| `js/ai.js` | AI opponent with Aggressive / Conservative / Deceptive personalities. |
-| `js/ui.js`, `css/style.css`, `js/art.js`, `js/rules-text.js` | Interface, styling, original SVG ink art, in-game rules reference. |
-| `tests/rules.test.js` | Rule checks (probabilities, modifiers, tactics order, Force Field/Confuse, Sabotage, Regenerate, upkeep, hidden-info view). |
-| `tests/simulate.js` | Headless AI-vs-AI matches for invariants and rough balance stats. |
+| `js/config.js` | All numbers: supplies, army size, power cap, blind schedule, bonuses, bounty. |
+| `js/data.js` | Monsters, types, Arena deck. |
+| `js/engine.js` | Seeded state machine for hands and betting. `viewFor(p)` hides the opponent's dealt cards and fighter. |
+| `js/ai.js` | Rival AI: Aggressive, Cautious, Tricky. |
+| `js/ui.js`, `css/style.css`, `js/art.js` | Interface, styles, original ink art. |
 
 ```bash
 node tests/rules.test.js
-node tests/simulate.js 300
+node tests/simulate.js 900
 ```
 
-Debug mode (title screen or top bar) reveals every card, the AI's reasoning in the chronicle, upcoming hidden environment cards and true odds. A seed replays the same shuffles and dice. `window.oakdale.game` exposes the live engine in the console.
-
-## Rule interpretations made for the prototype
-
-- Confuse suppresses all abilities of its target except Forage (including Force Field, Swarm and Regenerate); a confused Swarm monster is not a Swarm partner.
-- Regenerate triggers automatically when the owner has 2 uncommitted supplies.
-- Counter checks supplies after Sabotage.
-- Supply assignments are public once committed (Counter needs this).
-- Dead monsters that were never revealed stay hidden in constructed mode.
+The first, more complex version of the game is in the git history (commit "Playable Oakdale Bestiary prototype").

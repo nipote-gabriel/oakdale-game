@@ -1,37 +1,31 @@
-// Headless AI-vs-AI simulation: plays many full matches to catch rule bugs
-// and to give rough balance numbers. Usage: node tests/simulate.js [games]
-const OAK = require('../js/ai.js') && globalThis.OAK;
-const N = +process.argv[2] || 200;
-const pers = ['aggressive', 'conservative', 'deceptive'];
-const stats = { wins: {}, games: {}, draws: 0, fights: 0, retreats: 0, encounters: 0, uncontested: 0, eliminated: 0, starved: 0, turns: 0 };
+// AI-vs-AI matches: checks invariants and prints rough stats.
+// Usage: node tests/simulate.js [games]
+require('../js/ai.js');
+const OAK = globalThis.OAK;
+const N = +process.argv[2] || 300;
+const pers = ['aggressive', 'cautious', 'tricky'];
+const st = { wins: {}, draws: 0, hands: 0, showdowns: 0, folds: 0, blindedOut: 0, armyWiped: 0, maxHands: 0 };
 for (let g = 0; g < N; g++) {
   const p0 = pers[g % 3], p1 = pers[Math.floor(g / 3) % 3];
-  const game = new OAK.Game({ seed: 1000 + g, mode: g % 2 ? 'draft' : 'constructed', controllers: ['ai', 'ai'], personality0: p0, personality: p1 });
-  if (game.s.mode === 'draft') game.startDraft(); else game.startConstructed();
+  const game = new OAK.Game({ seed: 500 + g, controllers: ['ai', 'ai'], personality0: p0, personality: p1 });
+  game.start();
+  // At the end of each hand the pot has been paid out: only chips remain.
+  const total = () => game.s.players.reduce((s, p) => s + p.chips, 0);
+  const start = 2 * OAK.CONFIG.startingSupplies;
   let guard = 0;
-  while (game.s.phase !== 'gameOver' && guard++ < 500) {
-    if (['encounterEnd', 'upkeepDone'].includes(game.s.phase)) {
-      const e = game.s.enc;
-      if (game.s.phase === 'encounterEnd') {
-        stats.encounters++;
-        if (e.bothFought) stats.fights++;
-        if (e.sides.some((s) => s.decision === 'retreat')) stats.retreats++;
-        if (e.sides.some((s) => s.passed)) stats.uncontested++;
-      }
-      game.advance();
-    } else throw new Error('stuck in ' + game.s.phase);
+  while (game.s.phase !== 'gameOver') {
+    if (game.s.phase !== 'handEnd') throw new Error(`stuck in ${game.s.phase} seed ${game.s.seed}`);
+    if (total() !== start) throw new Error(`supplies not conserved seed ${game.s.seed}: ${total()} vs ${start}`);
+    if (game.s.players.some((p) => p.chips < 0)) throw new Error('negative supplies');
+    game.advance();
+    if (++guard > 400) throw new Error('game too long');
   }
-  // Invariants
-  for (const pl of game.s.players) {
-    if (pl.supplies < 0) throw new Error('negative supplies seed ' + game.s.seed);
-    for (const u of pl.roster) if (!game.mon(u).alive || game.mon(u).owner !== pl.id) throw new Error('roster corrupt');
-  }
+  st.hands += game.s.handNo; st.maxHands = Math.max(st.maxHands, game.s.handNo);
+  st.showdowns += game.s.history.filter((h) => h.folded == null).length;
+  st.folds += game.s.history.filter((h) => h.folded != null).length;
+  if (/blinded/.test(game.s.endReason)) st.blindedOut++; else if (/monsters/.test(game.s.endReason)) st.armyWiped++;
   const w = game.s.winner;
-  const key = (i) => (i === 0 ? p0 : p1);
-  stats.games[p0] = (stats.games[p0] || 0) + 1; stats.games[p1] = (stats.games[p1] || 0) + 1;
-  if (w === 'draw') stats.draws++; else stats.wins[key(w)] = (stats.wins[key(w)] || 0) + 1;
-  if (game.s.players.some((p) => !p.roster.length)) stats.eliminated++;
-  stats.starved += game.s.log.filter((l) => /starved/.test(l.text)).length;
+  if (w === 'draw') st.draws++; else { const k = w === 0 ? p0 : p1; st.wins[k] = (st.wins[k] || 0) + 1; }
 }
-console.log(JSON.stringify(stats, null, 1));
-console.log('fight rate', (stats.fights / stats.encounters).toFixed(2), 'retreat-ended', (stats.retreats / stats.encounters).toFixed(2));
+console.log(st);
+console.log('avg hands', (st.hands / N).toFixed(1), '· showdown share', (st.showdowns / st.hands).toFixed(2));
