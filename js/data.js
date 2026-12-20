@@ -19,8 +19,8 @@
 
   // Power 0–12. Each kingdom holds one of each, with random lands.
   const RANKS = [
-    { power: 0,  name: 'Wisp',     art: 'moss_wisp' },
-    { power: 1,  name: 'Scout',    art: 'hive_scout' },
+    { power: 0,  name: 'Jester',   art: 'jester' },
+    { power: 1,  name: 'Lamb',     art: 'lamb' },
     { power: 2,  name: 'Drone',    art: 'hive_soldier' },
     { power: 3,  name: 'Serpent',  art: 'sand_serpent' },
     { power: 4,  name: 'Stalker',  art: 'mire_stalker' },

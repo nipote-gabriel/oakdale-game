@@ -69,6 +69,14 @@ small { color: var(--dim); }
 .card.pickable:hover, .card.pickable:focus-visible { transform: translateY(-5px); box-shadow: 0 8px 20px #000a; outline: none; }
 .card.sel { transform: translateY(-8px); box-shadow: 0 0 0 3px var(--gold), 0 8px 22px #000a; }
 .card.in-play { opacity: .55; }
+.c-rib { font-size: .7em; line-height: 1.2; padding: 3px 6px; background: #e6c15a26; color: var(--gold); text-align: center; font-weight: 600; }
+.card.resting { filter: saturate(.25) brightness(.7); }
+.card.resting .c-note { background: #000a; }
+.card.wakeable { cursor: pointer; filter: saturate(.45) brightness(.85); }
+.card.wakeable:hover, .card.wakeable:focus-visible { filter: none; transform: translateY(-4px); outline: none; }
+.card.wakeable .c-note b { color: var(--gold); }
+.slain-lbl { margin-top: 6px; }
+.slain-row .card { width: 70px; font-size: 11px; }
 .card.dead, .card.slain { filter: grayscale(1) brightness(.55); }
 .card.dead::after, .card.slain::after { content: '✕'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 3em; color: var(--bad); text-shadow: 0 2px 6px #000; }
 .card.peek { outline: 2px dashed var(--gold); outline-offset: 2px; }

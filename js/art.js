@@ -19,6 +19,30 @@
   };
 
   const ART = {
+    jester: g('#8a5ab4', `
+      <path d="M10 84 L110 84" stroke-width="1"/>
+      <path d="M60 30 Q44 10 30 14 Q40 20 50 32 M60 30 Q60 6 60 4 Q62 16 64 30 M60 30 Q76 10 90 14 Q80 20 70 32" fill="#c7a6e0"/>
+      <circle cx="30" cy="14" r="3" fill="#e6c15a"/><circle cx="60" cy="4" r="3" fill="#e6c15a"/><circle cx="90" cy="14" r="3" fill="#e6c15a"/>
+      <path d="M48 32 Q60 28 72 32 Q74 46 60 50 Q46 46 48 32 Z" fill="#efe6d2"/>
+      <path d="M53 38 q2 -2 4 0 M63 38 q2 -2 4 0" stroke-width="1.2"/>
+      <path d="M52 43 Q60 49 68 43" stroke-width="1.2"/>
+      <path d="M46 50 L74 50 L80 72 L40 72 Z" fill="#c7a6e0"/>
+      <path d="M46 50 L60 61 L74 50 M40 72 L60 61 L80 72" stroke-width="1"/>
+      <path d="M46 52 L26 40 M74 52 L96 62" />
+      <circle cx="24" cy="38" r="3" fill="#e6c15a"/>
+      <path d="M96 62 l4 -6 l4 6 l-4 6 z" fill="#e6c15a"/>
+      <path d="M48 72 L42 84 L34 84 M72 72 L80 82 L88 80" />`),
+
+    lamb: g('#e8e0cc', `
+      <path d="M8 82 Q60 76 112 82" stroke-width="1"/>
+      <path d="M34 50 q-4 -8 4 -12 q2 -8 10 -6 q6 -6 12 0 q8 -4 12 4 q8 0 8 8 q6 6 0 12 q2 8 -6 10 q-4 6 -12 2 q-6 4 -12 0 q-8 2 -10 -4 q-8 -2 -6 -10 z" fill="#f4efe2"/>
+      <path d="M80 44 Q92 38 98 46 Q100 56 90 58 Q82 58 80 50 Z" fill="#3b3330"/>
+      <path d="M84 42 q-4 -6 -10 -4 M94 42 q4 -6 8 -2" fill="#3b3330"/>
+      <circle cx="91" cy="48" r="1.6" fill="#f4efe2"/>
+      <path d="M44 66 L42 82 M52 68 L52 82 M66 68 L66 82 M74 66 L76 82" stroke-width="3"/>
+      <path d="M30 48 q-6 0 -6 6" />
+      <path d="M58 18 L58 26 M54 22 L62 22" stroke="#e6c15a" stroke-width="1.4"/>`),
+
     wyrm: g('#5a6b7a', `
       <path d="M6 80 Q40 70 60 78 T116 74" stroke-width="1"/>
       <path d="M14 70 Q24 40 44 50 Q60 60 70 40 Q80 20 98 24 Q110 28 106 40 Q100 48 92 42" stroke-width="8" stroke="#c9c2ae"/>

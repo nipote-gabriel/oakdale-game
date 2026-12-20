@@ -32,12 +32,19 @@
   function creatureCard(c, o = {}) {
     const rk = RANKS[c.power];
     const attrs = o.act ? `data-act="${o.act}" data-id="${esc(c.id)}" role="button" tabindex="0"` : '';
-    return `<div class="card ${o.cls || ''}" ${attrs} style="--c:${LANDS[c.land].color}" title="${esc(`${c.land} ${rk.name}, power ${c.power}. Opposite land: ${LANDS[c.land].opposite}.`)}">
+    const desc = special(c.power) ? ` ${special(c.power)}.` : '';
+    return `<div class="card ${o.cls || ''}" ${attrs} style="--c:${LANDS[c.land].color}" title="${esc(`${c.land} ${rk.name}, power ${c.power}. Opposite land: ${LANDS[c.land].opposite}.${desc}`)}">
       <div class="c-top"><span class="c-pow">${c.power}</span><span class="c-name">${esc(rk.name)}</span></div>
       <div class="c-art">${ART[rk.art](LANDS[c.land].color)}</div>
       <div class="c-land">${landTag(c.land)}</div>
+      ${special(c.power) && !o.noRibbon ? `<div class="c-rib">${special(c.power)}</div>` : ''}
       ${o.note ? `<div class="c-note">${o.note}</div>` : ''}
     </div>`;
+  }
+  function special(power) {
+    if (power === CONFIG.jester) return `Fights as ${CONFIG.jesterPlaysAs} · flips the rolling`;
+    if (power === CONFIG.lamb) return 'If slain, its killer dies too';
+    return '';
   }
   const backCard = (o = {}) => `<div class="card back ${o.cls || ''}">${CARD_BACK}${o.note ? `<div class="c-note on-back">${o.note}</div>` : ''}</div>`;
 
@@ -65,9 +72,10 @@
   function odds(c) {
     const board = game.s.r ? game.s.r.board : [];
     const t = OAK.target(c.power, c.land, board, CONFIG);
-    return { t, ch: OAK.chances(t.target, t.rolls, CONFIG) };
+    const flipped = c.power === CONFIG.jester;
+    return { t, flipped, ch: OAK.chances(t.target, t.rolls, CONFIG, flipped) };
   }
-  const oddsLine = (c) => { const { t, ch } = odds(c); return `under ${t.target}${t.rolls > 1 ? ` · ${t.rolls} rolls` : ''}<br>hit ${pct(ch.hit)} · kill ${pct(ch.kill)}`; };
+  const oddsLine = (c) => { const { t, ch, flipped } = odds(c); return `${flipped ? 'over' : 'under'} ${t.target}${t.rolls > 1 ? ` · ${t.rolls} rolls` : ''}<br>hit ${pct(ch.hit)} · kill ${pct(ch.kill)}`; };
 
   const PIPS = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[28, 28], [50, 50], [72, 72]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]], 6: [[28, 25], [72, 25], [28, 50], [72, 50], [28, 75], [72, 75]] };
   const die = (n) => `<svg viewBox="0 0 100 100" class="die"><rect x="5" y="5" width="90" height="90" rx="16"/>${PIPS[n].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9"/>`).join('')}</svg>`;
@@ -82,7 +90,7 @@
   }
 
   function title() {
-    const sample = [{ power: 12, land: 'Swamp' }, { power: 7, land: 'Mountain' }, { power: 9, land: 'Desert' }, { power: 4, land: 'Forest' }].map((c) => creatureCard(c)).join('');
+    const sample = [{ power: 12, land: 'Swamp' }, { power: 0, land: 'Mountain' }, { power: 9, land: 'Desert' }, { power: 1, land: 'Forest' }].map((c) => creatureCard(c)).join('');
     return `<main class="title">
       <h1>Cypher of Kingdoms</h1>
       <p class="lede">Darkness falls across the land. An evil power will end all life unless a creature of the worldly realm gathers the gems that unlock the cypher. Every kingdom wants it — and none trusts the others to wield it.</p>
@@ -118,7 +126,7 @@
     if (!x) return '';
     const anim = ui.rolled !== game.s.r.no ? 'rolling' : '';
     return `<div class="dice ${anim}">${x.rolls.map((y) => `<span class="roll ${y.outcome}">${y.dice.map(die).join('')}<b>${y.total}</b></span>`).join('')}
-      <span class="verdict ${x.best}">${x.best === 'kill' ? 'KILL' : x.best === 'hit' ? 'HIT' : 'MISS'}</span><small>needed under ${x.t.target}</small></div>`;
+      <span class="verdict ${x.best}">${x.best === 'kill' ? 'KILL' : x.best === 'hit' ? 'HIT' : 'MISS'}</span><small>needed ${game.s.r.result.showdown.flipped ? 'over' : 'under'} ${x.t.target}</small></div>`;
   }
 
   function rivals() {
@@ -136,7 +144,7 @@
       const turn = s.phase === 'auction' && r.toAct === p;
       return `<div class="rival ${pl.out ? 'out' : ''} ${turn ? 'turn' : ''}">
         <div class="rv-h"><b>${esc(pl.name)}</b><small>${esc(OAK.AI.PERSONALITIES[pl.personality].label)}</small></div>
-        <div class="rv-stats"><span class="mana"><span class="orb"></span>${pl.mana}</span><span>${pl.hand.length}/13 creatures</span></div>
+        <div class="rv-stats"><span class="mana"><span class="orb"></span>${pl.mana}</span><span>${game.ready(p).length} ready · ${pl.hand.length - game.ready(p).length} resting${pl.dead.length ? ` · ${pl.dead.length} slain` : ''}</span></div>
         ${gemBars(p)}
         <div class="rv-b">${slot}<div class="rv-s"><span class="status">${status}</span>${r && r.last[p] ? `<span class="bubble">${esc(r.last[p])}</span>` : ''}${r && r.put[p] ? `<small>wagered ${r.put[p]}</small>` : ''}</div></div>
         ${diceRow(showdownEntry(p))}
@@ -167,30 +175,44 @@
     let active = '';
     if (mine) {
       const sd = showdownEntry(YOU);
-      const { t, ch } = odds(mine);
+      const { t, ch, flipped } = odds(mine);
       active = `<div class="active">${creatureCard(mine, { cls: sd && r.result.showdown.dead.includes(YOU) ? 'slain' : '' })}
         <div class="calc"><h3>Your attack</h3>
           <div class="math">${t.parts.map((x) => `<span>${x.value > 0 && x !== t.parts[0] ? '+' : ''}${x.value} <small>${esc(x.label)}</small></span>`).join(' ')} = <b>${t.target}</b></div>
-          <p>Roll 2 dice${t.rolls > 1 ? ` <b>${t.rolls} times</b> (matching number)` : ''}. Under <b>${t.target}</b> hits · exactly <b>${t.target}</b> kills every other creature in the showdown.</p>
+          <p>Roll 2 dice${t.rolls > 1 ? ` <b>${t.rolls} times</b> (matching number)` : ''}. ${flipped ? 'Over' : 'Under'} <b>${t.target}</b> hits · exactly <b>${t.target}</b> kills every other creature in the showdown.</p>
+          <p class="hint">${flipped ? 'Your Jester flips the rolling: every creature in the showdown must roll <b>over</b> its number.' : mine.power === CONFIG.lamb ? 'Your Lamb can barely strike — but whoever kills it dies too, and the spoils go to the bank.' : 'If a rival reveals a Jester, the rolling flips and everyone must roll <b>over</b>.'}</p>
           ${!sd ? `<div class="chance"><span class="hit">Hit ${pct(ch.hit)}</span><span class="kill">Kill ${pct(ch.kill)}</span><span class="miss">Miss ${pct(ch.miss)}</span></div>${r.board.length < CONFIG.boardCards[0] + CONFIG.boardCards[1] ? '<small>Odds use the cards shown so far.</small>' : ''}` : ''}
           ${diceRow(sd)}
         </div></div>`;
     }
     const pickable = ph === 'activate' && r.playing.includes(YOU) && game.actors().includes(YOU);
+    const canWake = game.canWake(YOU);
     const hand = pl.hand.map((id) => game.cr(id)).sort((a, b) => a.power - b.power).map((c) => {
       const isActive = r && r.creature[YOU] === c.id;
+      if (!c.ready && !isActive) {
+        const cost = game.wakeCost(c.id), afford = pl.mana >= cost;
+        return creatureCard(c, {
+          act: canWake && afford ? 'wake' : null,
+          cls: `mini resting ${canWake && afford ? 'wakeable' : ''}`,
+          note: canWake ? (afford ? `resting · <b>wake for ${cost}</b>` : `resting · wake ${cost} (can't afford)`) : 'resting',
+          noRibbon: true,
+        });
+      }
+      const ok = pickable && c.ready;
       return creatureCard(c, {
-        act: pickable ? 'pick' : null,
-        cls: `mini ${pickable ? 'pickable' : ''} ${ui.picked === c.id ? 'sel' : ''} ${isActive ? 'in-play' : ''}`,
-        note: pickable ? oddsLine(c) : isActive ? 'in battle' : '',
+        act: ok ? 'pick' : null,
+        cls: `mini ${ok ? 'pickable' : ''} ${ui.picked === c.id ? 'sel' : ''} ${isActive ? 'in-play' : ''}`,
+        note: ok ? oddsLine(c) : isActive ? 'in battle' : '',
+        noRibbon: !ok,
       });
     }).join('');
-    const dead = pl.dead.map((id) => creatureCard(game.cr(id), { cls: 'mini dead' })).join('');
+    const dead = pl.dead.length ? `<div class="lbl slain-lbl">Slain — gone for good</div><div class="hand slain-row">${pl.dead.map((id) => creatureCard(game.cr(id), { cls: 'mini dead', noRibbon: true })).join('')}</div>` : '';
+    const nReady = game.ready(YOU).length;
     return `<section class="you">
       <div class="you-h"><h2>Your kingdom</h2><span class="mana big"><span class="orb"></span>${pl.mana} mana</span>${gemBars(YOU)}${r && r.last[YOU] ? `<span class="bubble">${esc(r.last[YOU])}</span>` : ''}</div>
       ${active}
-      <div class="lbl">${pickable ? 'Choose a creature to activate — face down' : `Your creatures (${pl.hand.length} of 13 alive)`}</div>
-      <div class="hand">${hand}${dead}</div>
+      <div class="lbl">${pickable ? 'Choose a ready creature to activate — face down' : `Your creatures — ${nReady} ready, ${pl.hand.length - nReady} resting${canWake && nReady < pl.hand.length ? ' · tap a resting creature to reactivate it' : ''}`}</div>
+      <div class="hand">${hand}</div>${dead}
     </section>`;
   }
 
@@ -202,12 +224,13 @@
       btns = ph === 'roundEnd' ? '<button class="btn primary" data-act="next">Next round</button><button class="btn" data-act="skip">Skip to the end</button>' : '';
     } else if (ui.busy) prompt = '<b>The rival kingdoms deliberate…</b>';
     else if (ph === 'ante') {
-      prompt = `<b>Round ${s.round}.</b> Everyone paid the ${CONFIG.ante}-mana ante. The next gem is <b>${r.gem.suit}</b> — its value is still hidden.`;
+      prompt = `<b>Round ${s.round}.</b> Everyone paid the ${CONFIG.ante}-mana ante. The next gem is <b>${r.gem.suit}</b> — its value is still hidden.${game.ready(YOU).length < pl.hand.length ? ' You can reactivate resting creatures now.' : ''}`;
       btns = '<button class="btn primary" data-act="flip">Reveal the gem</button>';
     } else if (ph === 'optin' && game.actors().includes(YOU)) {
       const need = Math.max(0, CONFIG.gemGoal - game.points(YOU).pts[r.gem.suit]);
       prompt = `<b>${r.gem.suit} ${r.gem.value}.</b> ${need ? `You need ${need} more ${r.gem.suit}.` : `You already have enough ${r.gem.suit} — but you could keep it from a rival.`} Pay ${CONFIG.optIn} mana to join this round?`;
-      btns = `<button class="btn primary" data-act="join" ${pl.mana >= CONFIG.optIn ? '' : 'disabled'}>Join (${CONFIG.optIn} mana)</button><button class="btn" data-act="sit">Sit out</button>`;
+      if (!game.ready(YOU).length) prompt += ' <b>All your creatures are resting</b> — reactivate one to join.';
+      btns = `<button class="btn primary" data-act="join" ${pl.mana >= CONFIG.optIn && game.ready(YOU).length ? '' : 'disabled'}>Join (${CONFIG.optIn} mana)</button><button class="btn" data-act="sit">Sit out</button>`;
     } else if (ph === 'activate' && game.actors().includes(YOU)) {
       const c = ui.picked && game.cr(ui.picked);
       prompt = '<b>Activate a creature face down.</b> Higher power hits more often; rolling its exact power kills. Lands and numbers come next.';
@@ -252,9 +275,21 @@
       <ul>
         <li><b>One kill:</b> the killer takes the whole pot and the gem.</li>
         <li><b>Two or more kills:</b> they all slay each other. Every creature dies; the pot goes to the bank.</li>
-        <li><b>Hits:</b> hitters split the pot. The highest hitting roll takes the gem (a tie sends it back to the pile).</li>
+        <li><b>Hits:</b> the best hitting roll takes the whole pot and the gem. If the best rolls tie, they split the pot and the gem goes back to the pile.</li>
+        <li><b>Lamb slain:</b> its killer dies with it; the pot goes to the bank.</li>
         <li><b>All miss:</b> the pot goes to the bank.</li>
         <li>The bank pours into the next round's pot.</li>
+      </ul>
+      <h3>Special creatures</h3>
+      <ul>
+        <li><b>0 · Jester</b> fights as a ${CONFIG.jesterPlaysAs} and <b>flips the rolling</b>: when a Jester is in the showdown, every creature must roll <b>over</b> its number to hit. Exactly the number still kills.</li>
+        <li><b>1 · Sacrificial Lamb</b>: if it is killed in a showdown, the creature that killed it dies too — every creature is slain and the spoils go to the bank.</li>
+      </ul>
+      <h3>Resting and reactivating</h3>
+      <ul>
+        <li>After a creature is used in a round, it <b>rests</b>. To use it again, pay mana equal to its number (to the bank). The Jester costs ${CONFIG.jesterWakeCost ?? 0}, the number it fights as.</li>
+        <li>You can reactivate between battles: at the start of a round or after one ends.</li>
+        <li>Slain creatures are gone for good.</li>
       </ul>
       <h3>The battlefield</h3>
       <ul>
@@ -262,7 +297,7 @@
         <li>If its opposite land is on the field: <b>${CONFIG.oppositePenalty}</b>. Opposites: ${opp}.</li>
         <li>Each number card equal to its power: <b>one extra roll</b>. A kill on any roll counts; otherwise your best hit counts.</li>
       </ul>
-      <p class="hint">Higher power hits more often, but the exact number is likeliest around 7. A 12 almost never misses — and almost never kills.</p>
+      <p class="hint">Higher power hits more often, but the exact number is likeliest around 7. A 12 almost never misses — and almost never kills. Big creatures are also expensive to wake.</p>
     </div></div>`;
   }
 
@@ -323,6 +358,7 @@
       case 'join': return doAct(() => game.submit(YOU, { join: true }));
       case 'sit': return doAct(() => game.submit(YOU, { join: false }));
       case 'pick': ui.picked = id; return render();
+      case 'wake': return doAct(() => game.reactivate(YOU, id));
       case 'activate': { const c = ui.picked; ui.picked = null; return doAct(() => game.submit(YOU, { creature: c })); }
       case 'bet': if (!ui.busy) doAct(() => game.submit(YOU, { action: id })); return;
       case 'next': return doAct(() => game.advance());

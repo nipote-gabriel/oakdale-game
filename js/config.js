@@ -22,6 +22,13 @@
     oppositePenalty: -2,        // if any opposite land is present
     dice: 2, sides: 6,
 
+    jester: 0,                  // this power is the Jester…
+    jesterPlaysAs: 7,           // …which fights as this number and flips the rolling for everyone
+    lamb: 1,                    // this power is the Sacrificial Lamb: its killer dies with it
+    wakeCostPerPower: 1,        // mana to reactivate a used creature = power × this
+    jesterWakeCost: 7,          // the Jester wakes for the number it fights as (0 would make it free every round)
+    splitPot: false,            // false: the single best hitter takes the pot; true: hitters split it
+
     bankFeedsNextPot: true,     // spoils sent to the bank pour into the next pot
     maxRounds: 80,              // safety limit: most gem progress wins
 

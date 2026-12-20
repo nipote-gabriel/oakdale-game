@@ -53,11 +53,32 @@ test('showdown: two exact rolls slay each other; spoils to the bank', () => {
   eq(r.kind, 'mutual'); eq(r.dead, [0, 1]); ok(r.toBank); eq(r.gemTo, null);
 });
 
-test('showdown: hitters split; the highest hitting roll takes the gem; ties return it', () => {
+test('showdown: the best hitting roll takes the whole pot and the gem; a tie splits the pot, gem returns', () => {
   let r = E.resolveShowdown([{ p: 0, power: 12, land: 'Forest' }, { p: 1, power: 10, land: 'Swamp' }], [], cfg, faces(5, 5, 3, 3));
-  eq(r.kind, 'hit'); eq(r.shares, [0, 1]); eq(r.gemTo, 0); eq(r.dead, []);
+  eq(r.kind, 'hit'); eq(r.hitters, [0, 1]); eq(r.shares, [0]); eq(r.gemTo, 0); eq(r.dead, []);
   r = E.resolveShowdown([{ p: 0, power: 12, land: 'Forest' }, { p: 1, power: 10, land: 'Swamp' }], [], cfg, faces(4, 4, 4, 4));
-  eq(r.gemTo, null, 'tie');
+  eq(r.shares, [0, 1]); eq(r.gemTo, null, 'tie');
+  r = E.resolveShowdown([{ p: 0, power: 12, land: 'Forest' }, { p: 1, power: 10, land: 'Swamp' }], [], { ...cfg, splitPot: true }, faces(5, 5, 3, 3));
+  eq(r.shares, [0, 1], 'splitPot option');
+});
+
+test('Jester: fights as 7 and flips the rolling — everyone must roll over', () => {
+  eq(E.target(0, 'Forest', [], cfg).target, 7);
+  let r = E.resolveShowdown([{ p: 0, power: 0, land: 'Forest' }, { p: 1, power: 12, land: 'Swamp' }], [], cfg, faces(5, 4, 5, 4));
+  ok(r.flipped);
+  eq(r.res[0].best, 'hit', 'jester rolls 9 over 7'); eq(r.res[1].best, 'miss', '9 is not over 12');
+  eq(r.shares, [0]);
+  r = E.resolveShowdown([{ p: 0, power: 0, land: 'Forest' }, { p: 1, power: 3, land: 'Swamp' }], [], cfg, faces(1, 2, 6, 6));
+  eq(r.res[0].best, 'miss', 'jester rolled 3, not over 7');
+  eq(r.res[1].best, 'hit', 'a 3 rolling 12 hits under the flip');
+  ok(Math.abs(E.chances(3, 1, cfg, true).hit - 33 / 36) < 1e-9, 'over 3 with no kill');
+});
+
+test('Sacrificial Lamb: its killer dies with it; spoils to the bank', () => {
+  const r = E.resolveShowdown([{ p: 0, power: 7, land: 'Forest' }, { p: 1, power: 1, land: 'Swamp' }, { p: 2, power: 9, land: 'Desert' }], [], cfg, faces(3, 4, 6, 6, 6, 6));
+  eq(r.kind, 'lamb'); eq(r.dead.sort(), [0, 1, 2]); ok(r.toBank); eq(r.gemTo, null);
+  const r2 = E.resolveShowdown([{ p: 0, power: 7, land: 'Forest' }, { p: 1, power: 9, land: 'Swamp' }], [], cfg, faces(3, 4, 6, 6));
+  eq(r2.kind, 'kill', 'no lamb, normal kill');
 });
 
 test('showdown: everyone misses → bank', () => {
@@ -147,6 +168,28 @@ test('mana is conserved through a full round', () => {
   g.submit(g.s.r.toAct, { action: 'raise' });
   while (g.s.phase === 'auction') { const o = g.options(g.s.r.toAct); g.submit(g.s.r.toAct, { action: o.owe ? 'call' : 'check' }); }
   eq(total(), before);
+});
+
+test('used creatures rest and cost their number in mana to reactivate', () => {
+  const g = toAuction(11);
+  for (let i = 0; i < 4; i++) g.submit(g.s.r.toAct, { action: 'check' });
+  for (let i = 0; i < 4; i++) g.submit(g.s.r.toAct, { action: 'check' });
+  eq(g.s.phase, 'roundEnd');
+  const c = g.cr('c0_7');
+  if (c.alive) {
+    ok(!c.ready, 'resting');
+    const m = g.player(0).mana, bank = g.s.bank;
+    g.reactivate(0, 'c0_7');
+    ok(c.ready); eq(g.player(0).mana, m - 7); eq(g.s.bank, bank + 7);
+  }
+  const d = g.cr('c1_8');
+  if (d.alive) {
+    g.advance(); g.flipGem();
+    for (let p = 0; p < 4; p++) g.submit(p, { join: true });
+    let threw = false;
+    try { g.submit(1, { creature: 'c1_8' }); } catch (e) { threw = true; }
+    ok(threw, 'cannot activate a resting creature');
+  }
 });
 
 test('viewFor never shows a rival\'s active creature', () => {

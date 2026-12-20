@@ -17,6 +17,38 @@
   };
 
   const creatureWorth = (power) => 1 + power / 3;
+  // Plain hit/kill chances for a creature on an empty battlefield.
+  function strength(power, cfg) {
+    const t = target(power, LAND_NAMES[0], [], cfg);
+    return chances(t.target, 1, cfg, power === cfg.jester);
+  }
+
+  // Which resting creatures to pay to reactivate at the start of a round.
+  function reactivate(view, personality, rng) {
+    const cfg = view.cfg;
+    const P = PERSONALITIES[personality] || PERSONALITIES.cunning;
+    let mana = view.mana;
+    const reserve = 5 + Math.round(P.risk * 2);
+    let ready = view.hand.filter((c) => c.ready).length;
+    const want = 4;
+    const resting = view.hand.filter((c) => !c.ready).map((c) => {
+      const ch = strength(c.power, cfg);
+      const value = c.power === cfg.lamb ? 0.25 : ch.hit + ch.kill * 2.2;
+      return { c, score: value / (1 + c.cost * 0.12) + (rng() - 0.5) * P.noise * 0.3 };
+    }).sort((a, b) => b.score - a.score);
+    const out = [];
+    for (const { c } of resting) {
+      const free = c.cost === 0;
+      if (!free && (ready >= want || mana - c.cost < reserve)) continue;
+      out.push(c.id); mana -= c.cost; ready++;
+    }
+    // Last resort: nothing ready at all — wake the cheapest affordable creature.
+    if (!ready) {
+      const cheap = view.hand.filter((c) => !c.ready && c.cost <= mana - view.cfg.ante - view.cfg.optIn).sort((a, b) => a.cost - b.cost)[0];
+      if (cheap) out.push(cheap.id);
+    }
+    return out;
+  }
 
   // How much the current gem is worth to this kingdom, in mana.
   function gemWorth(view) {
@@ -39,7 +71,7 @@
 
   function optin(view, P, rng) {
     const cfg = view.cfg;
-    if (view.mana < cfg.optIn) return { join: false };
+    if (view.mana < cfg.optIn || !view.hand.some((c) => c.ready)) return { join: false };
     const w = gemWorth(view);
     const poor = view.mana <= 4;
     let join = w >= 6 || (w >= 3 && rng() < P.join + 0.2) || (view.pot >= 8 && rng() < P.join) || rng() < P.join * 0.35;
@@ -52,10 +84,15 @@
     const danger = 0.08 * Math.max(1, view.playing.length - 1);
     let best = null;
     for (const c of view.hand) {
-      const ch = chances(c.power, 1, cfg);
+      if (!c.ready) continue;
+      const ch = strength(c.power, cfg);
       // Keep at least a couple of strong creatures in reserve when few remain.
       const reserve = view.hand.length <= 3 && c.power >= 9 ? 0.2 : 0;
-      const score = ch.hit + ch.kill * 2.2 - danger * P.risk * creatureWorth(c.power) - reserve + (rng() - 0.5) * P.noise * 2;
+      // Using a creature means paying its number to wake it later.
+      const wake = c.cost * 0.025;
+      // The Lamb rarely wins, but punishes a killer: a bluffer's pick.
+      const lamb = c.power === cfg.lamb ? P.bluff * 1.5 : 0;
+      const score = ch.hit + ch.kill * 2.2 - danger * P.risk * creatureWorth(c.power) - reserve - wake + lamb + (rng() - 0.5) * P.noise * 2;
       if (!best || score > best.score) best = { score, id: c.id };
     }
     return { creature: best.id };
@@ -80,9 +117,11 @@
       for (const o of rivals) {
         // Rivals that bid are assumed to hold stronger creatures.
         const eager = /bid|raise/.test(o.last) ? 2 : 1;
-        const weights = o.alive.map((c) => 1 + (c.power / 4) * eager);
-        let x = rng() * weights.reduce((a, b) => a + b, 0), pick = o.alive[0];
-        for (let i = 0; i < o.alive.length; i++) { x -= weights[i]; if (x <= 0) { pick = o.alive[i]; break; } }
+        const avail = o.alive.filter((c) => c.ready !== false);
+        const pool2 = avail.length ? avail : o.alive;
+        const weights = pool2.map((c) => 1 + (c.power / 4) * eager);
+        let x = rng() * weights.reduce((a, b) => a + b, 0), pick = pool2[0];
+        for (let i = 0; i < pool2.length; i++) { x -= weights[i]; if (x <= 0) { pick = pool2[i]; break; } }
         entries.push({ p: o.id, power: pick.power, land: pick.land || LAND_NAMES[Math.floor(rng() * 4)] });
       }
       const res = resolveShowdown(entries, board, cfg, rng);
@@ -115,7 +154,7 @@
     throw new Error('AI cannot act in ' + phase);
   }
 
-  const AI = { decide, PERSONALITIES, gemWorth, simulate };
+  const AI = { decide, reactivate, PERSONALITIES, gemWorth, simulate };
   OAK.AI = AI;
   if (typeof module !== 'undefined') module.exports = AI;
 })(typeof window !== 'undefined' ? window : globalThis);

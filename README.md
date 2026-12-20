@@ -29,6 +29,19 @@ Be the first kingdom to hold **5 points in each of the four gems**: Emerald, Sap
    - **Exactly its power:** a kill. Every other creature in the showdown dies.
    - **Above its power:** a miss.
 
+### Special creatures
+- **0 · Jester**:
+  - Fights as a **7** and **flips the rolling**.
+  - While a Jester is in the showdown, every creature must roll **over** its number to hit. Rolling exactly the number still kills.
+- **1 · Sacrificial Lamb**: if it is killed in a showdown, the creature that killed it dies too. Every creature in the showdown is then dead, and the spoils go to the bank.
+
+### Resting and reactivating
+- A creature you activate **rests** after the round.
+- To use it again, pay mana equal to its number. The mana goes to the bank.
+- The Jester costs 7, the number it fights as.
+- You can reactivate creatures at the start of a round or once a round is over.
+- Slain creatures are eliminated for good.
+
 ### The battlefield
 - **+2** for each land card that matches the creature's land.
 - **−2** if the creature's opposite land is on the field (applied once).
@@ -39,7 +52,8 @@ Be the first kingdom to hold **5 points in each of the four gems**: Emerald, Sap
 |---|---|---|
 | One kill | killer takes all | killer |
 | Two or more kills | all those creatures die; pot to the bank | back to the pile |
-| Hits only | split among the hitters (remainder to the bank) | the highest hitting roll; a tie sends it back to the pile |
+| A Sacrificial Lamb is killed | its killer dies too; pot to the bank | back to the pile |
+| Hits only | the best hitting roll takes it all; tied best rolls split it | the best hitting roll; a tie sends it back to the pile |
 | All miss | to the bank | back to the pile |
 
 - The bank pours into the next round's pot.
@@ -51,7 +65,10 @@ These are the gaps in the original brief, filled with defaults. All of them are 
 - Auction raises are 1 and then 2 per step, with at most 3 raises per auction.
 - Table cap: a raise is only allowed if every other kingdom still in can afford to match it. This means there are no side pots.
 - The exact-kill number is the creature's modified target, so lands affect it too.
-- When several creatures hit, they split the pot, and the gem goes to the highest single hitting roll.
+- When several creatures hit, the highest roll takes the pot and the gem. Set `splitPot: true` to make hitters share the pot instead.
+- The Jester's flip applies to every creature in the showdown. Number cards showing 0 give the Jester an extra roll.
+- The Jester costs 7 to reactivate (`jesterWakeCost`). At its printed cost of 0 it would be a free 7 that gets played every round.
+- Reactivation mana goes to the bank, so it feeds the next pot.
 - Gem suits are separate from the lands.
 
 ## Interface

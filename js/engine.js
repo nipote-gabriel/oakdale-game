@@ -37,7 +37,8 @@
   // ------------------------------------------------------------ combat maths
   // Target number for a creature given the battlefield cards shown.
   function target(power, land, board, cfg) {
-    const parts = [{ label: 'Power', value: power }];
+    const jester = power === cfg.jester;
+    const parts = [{ label: jester ? 'Jester fights as' : 'Power', value: jester ? cfg.jesterPlaysAs : power }];
     const match = board.filter((c) => c.kind === 'land' && c.land === land).length;
     if (match) parts.push({ label: `${match} ${land} land${match > 1 ? 's' : ''}`, value: match * cfg.landBonus });
     const opp = LANDS[land].opposite;
@@ -59,11 +60,12 @@
 
   // Chances for one creature: kill (any roll exactly on target) and hit
   // (no kill, at least one roll under target), over `rolls` attempts.
-  function chances(t, rolls, cfg) {
+  // With `flipped` (a Jester in the showdown) a hit is a roll OVER target.
+  function chances(t, rolls, cfg, flipped) {
     const dist = diceDist(cfg);
-    const pKill1 = dist[t] || 0;
+    const pKill1 = t >= 0 ? dist[t] || 0 : 0;
     let pUnder1 = 0;
-    dist.forEach((p, s) => { if (s < t) pUnder1 += p; });
+    dist.forEach((p, s) => { if (flipped ? s > t : s < t) pUnder1 += p; });
     const pNoKill = Math.pow(1 - pKill1, rolls);
     const pMissAll = Math.pow(1 - pKill1 - pUnder1, rolls);
     return { kill: 1 - pNoKill, hit: pNoKill - pMissAll, miss: pMissAll };
@@ -83,14 +85,16 @@
    *  - otherwise hitters split the pot; the highest hitting roll takes the gem
    *  - nobody hits: spoils go to the bank
    */
+  const hasJester = (entries, cfg) => cfg.jester != null && entries.some((e) => e.power === cfg.jester);
   function resolveShowdown(entries, board, cfg, rng) {
+    const flipped = hasJester(entries, cfg);
     const res = entries.map((e) => {
       const t = target(e.power, e.land, board, cfg);
       const rolls = [];
       for (let i = 0; i < t.rolls; i++) {
         const dice = rollDice(rng, cfg);
         const total = sum(dice);
-        rolls.push({ dice, total, outcome: total === t.target ? 'kill' : total < t.target ? 'hit' : 'miss' });
+        rolls.push({ dice, total, outcome: total === t.target ? 'kill' : (flipped ? total > t.target : total < t.target) ? 'hit' : 'miss' });
       }
       const kill = rolls.find((r) => r.outcome === 'kill');
       const hits = rolls.filter((r) => r.outcome === 'hit');
@@ -99,7 +103,7 @@
     });
     const killers = res.filter((r) => r.best === 'kill').map((r) => r.p);
     const hitters = res.filter((r) => r.best === 'hit').map((r) => r.p);
-    const out = { res, killers, hitters, dead: [], shares: [], gemTo: null, toBank: false, kind: '' };
+    const out = { res, killers, hitters, dead: [], shares: [], gemTo: null, toBank: false, kind: '', flipped, lambs: [] };
     if (killers.length >= 2) {
       out.kind = 'mutual';
       out.dead = res.map((r) => r.p);
@@ -109,11 +113,19 @@
       out.dead = res.filter((r) => r.p !== killers[0]).map((r) => r.p);
       out.shares = [killers[0]];
       out.gemTo = killers[0];
+      // A slain Sacrificial Lamb takes its killer down with it.
+      out.lambs = res.filter((r) => r.p !== killers[0] && r.power === cfg.lamb).map((r) => r.p);
+      if (out.lambs.length) {
+        out.kind = 'lamb';
+        out.dead.push(killers[0]);
+        out.shares = []; out.gemTo = null; out.toBank = true;
+      }
     } else if (hitters.length) {
       out.kind = 'hit';
-      out.shares = hitters;
       const top = Math.max(...res.filter((r) => r.best === 'hit').map((r) => r.bestTotal));
       const atTop = res.filter((r) => r.best === 'hit' && r.bestTotal === top);
+      out.top = atTop.map((r) => r.p);
+      out.shares = cfg.splitPot ? hitters : out.top;
       out.gemTo = atTop.length === 1 ? atTop[0].p : null;
     } else {
       out.kind = 'miss';
@@ -161,7 +173,7 @@
         // A full set 0–12 with random lands.
         for (const rk of RANKS) {
           const id = `c${i}_${rk.power}`;
-          s.creatures[id] = { id, owner: i, power: rk.power, land: LAND_NAMES[Math.floor(this.rng() * 4)], alive: true, revealed: false };
+          s.creatures[id] = { id, owner: i, power: rk.power, land: LAND_NAMES[Math.floor(this.rng() * 4)], alive: true, ready: true, revealed: false };
           pl.hand.push(id);
         }
         s.players.push(pl);
@@ -182,6 +194,22 @@
     seats(from) { const out = []; for (let i = 1; i <= this.s.n; i++) out.push((from + i) % this.s.n); return out; }
     live() { return this.s.players.filter((p) => !p.out).map((p) => p.id); }
     points(p) { return gemPoints(this.player(p).gems, this.cfg); }
+    ready(p) { return this.player(p).hand.filter((id) => this.cr(id).ready); }
+    wakeCost(id) { const c = this.cr(id); return c.power === this.cfg.jester && this.cfg.jesterWakeCost != null ? this.cfg.jesterWakeCost : c.power * this.cfg.wakeCostPerPower; }
+    canWake(p) { const ph = this.s.phase; return !this.player(p).out && (ph === 'ante' || ph === 'optin' || ph === 'roundEnd'); }
+
+    // Pay mana (to the bank) to reactivate a used creature.
+    reactivate(p, id) {
+      const pl = this.player(p), c = this.cr(id);
+      if (!this.canWake(p)) throw new Error('Creatures can only be reactivated between battles.');
+      if (!c || c.owner !== p || !c.alive || c.ready) throw new Error('That creature does not need reactivating.');
+      const cost = this.wakeCost(id);
+      if (pl.mana < cost) throw new Error(`Reactivating costs ${cost} mana.`);
+      pl.mana -= cost;
+      this.s.bank += cost;
+      c.ready = true;
+      this.log(`${pl.name} pay${this.v(p, '', 's')} ${cost} mana to reactivate ${this.crName(id)}.`);
+    }
 
     draw() {
       const d = this.s.deck;
@@ -226,6 +254,11 @@
         r.last[p] = `ante ${cfg.ante}`;
       }
       this.log(`Everyone antes ${cfg.ante} mana.`);
+      s.phase = 'ante';
+      for (const p of this.live()) {
+        if (this.player(p).controller !== 'ai' || !this.ai.reactivate) continue;
+        for (const id of this.ai.reactivate(this.viewFor(p), this.player(p).personality, this.aiRng)) this.reactivate(p, id);
+      }
       if (cfg.bankFeedsNextPot && s.bank) {
         r.pot += s.bank;
         this.log(`The bank pours ${s.bank} mana into the pot.`, 'system');
@@ -281,10 +314,12 @@
       if (s.phase === 'optin') {
         if (!this.actors().includes(p)) throw new Error('Already decided.');
         if (x.join && this.player(p).mana < this.cfg.optIn) throw new Error('Not enough mana to join.');
+        if (x.join && !this.ready(p).length) throw new Error('You have no active creature — reactivate one first.');
         this.pending[p] = { join: !!x.join };
       } else if (s.phase === 'activate') {
         if (!this.actors().includes(p)) throw new Error('Already chosen.');
         if (!this.player(p).hand.includes(x.creature)) throw new Error('Choose one of your living creatures.');
+        if (!this.cr(x.creature).ready) throw new Error('That creature is resting — reactivate it first.');
         this.pending[p] = { creature: x.creature };
       } else if (s.phase === 'auction') {
         if (r.toAct !== p) throw new Error('Not your turn.');
@@ -428,8 +463,9 @@
       });
       this.log(`Showdown! ${entries.map((e) => `${this.player(e.p).name}: ${this.crName(e.id)}`).join(' · ')}.`, 'reveal');
       const res = resolveShowdown(entries, r.board, cfg, this.rng);
+      if (res.flipped) this.log('A Jester is in the showdown — the rolling flips: everyone must roll OVER their number.', 'reveal');
       for (const x of res.res) {
-        this.log(`${this.player(x.p).name} need${this.v(x.p, '', 's')} under ${x.t.target} (exactly ${x.t.target} kills): rolled ${x.rolls.map((y) => `${y.dice.join('+')}=${y.total}`).join(', ')} → ${x.best.toUpperCase()}.`);
+        this.log(`${this.player(x.p).name} need${this.v(x.p, '', 's')} ${res.flipped ? 'over' : 'under'} ${x.t.target} (exactly ${x.t.target} kills): rolled ${x.rolls.map((y) => `${y.dice.join('+')}=${y.total}`).join(', ')} → ${x.best.toUpperCase()}.`);
       }
       // Deaths
       for (const p of res.dead) {
@@ -442,7 +478,12 @@
       }
       let msg;
       const names = (ps) => ps.map((p) => this.player(p).name).join(' and ');
-      if (res.kind === 'mutual') {
+      if (res.kind === 'lamb') {
+        s.bank += r.pot;
+        this.returnGem(r.gem);
+        const k = res.killers[0];
+        msg = `${this.player(k).name} roll${this.v(k, '', 's')} the exact number — but ${res.lambs.map((q) => (q === 0 ? 'your' : `${this.player(q).name}'s`)).join(' and ')} Sacrificial Lamb takes the killer down with it. Every creature in the showdown is slain; ${r.pot} mana goes to the bank and the gem returns to the pile.`;
+      } else if (res.kind === 'mutual') {
         s.bank += r.pot;
         this.returnGem(r.gem);
         msg = `${names(res.killers)} strike true at once — every creature in the showdown is slain. ${r.pot} mana goes to the bank.`;
@@ -461,17 +502,22 @@
           const k = res.killers[0];
           msg = `${this.player(k).name} roll${this.v(k, '', 's')} the exact number! ${res.dead.length ? `${names(res.dead)} lose${res.dead.length === 1 && res.dead[0] !== 0 ? 's' : ''} their creature${res.dead.length > 1 ? 's' : ''}. ` : ''}${this.player(k).name} take${this.v(k, '', 's')} ${r.pot} mana and the ${r.gem.suit} ${r.gem.value}.`;
         } else {
-          msg = `${res.shares.length === 1 ? `${names(res.shares)} ${this.v(res.shares[0], 'are', 'is')} the only one to hit and take${this.v(res.shares[0], '', 's')} ${share} mana` : `${names(res.shares)} hit: ${share} mana each`}${rem ? ` (${rem} to the bank)` : ''}. ${res.gemTo != null ? (res.shares.length === 1 ? `${this.v(res.gemTo, 'You', 'They')} also take the ${r.gem.suit} ${r.gem.value}.` : `${this.player(res.gemTo).name} land${this.v(res.gemTo, '', 's')} the highest strike and take${this.v(res.gemTo, '', 's')} the ${r.gem.suit} ${r.gem.value}.`) : 'The top strikes tie — the gem returns to the pile.'}`;
+          const gemTxt = res.gemTo != null ? ` and the ${r.gem.suit} ${r.gem.value}` : '';
+          const hitTxt = `${names(res.hitters)} hit${res.hitters.length === 1 && res.hitters[0] !== 0 ? 's' : ''}.`;
+          if (res.shares.length === 1) msg = `${hitTxt} ${this.player(res.shares[0]).name} land${this.v(res.shares[0], '', 's')} the best strike and take${this.v(res.shares[0], '', 's')} ${share} mana${gemTxt}.`;
+          else msg = `${hitTxt} ${names(res.shares)} ${this.cfg.splitPot ? 'share the pot' : 'tie for the best strike'}: ${share} mana each${rem ? ` (${rem} to the bank)` : ''}. ${res.gemTo != null ? `${this.player(res.gemTo).name} take${this.v(res.gemTo, '', 's')} the ${r.gem.suit} ${r.gem.value}.` : 'The gem returns to the pile.'}`;
         }
       }
       r.result = { kind: res.kind, showdown: res, pot: r.pot };
-      this.log(msg, res.kind === 'miss' || res.kind === 'mutual' ? 'system' : 'win');
+      this.log(msg, res.kind === 'miss' || res.kind === 'mutual' || res.kind === 'lamb' ? 'system' : 'win');
       this.endRound(msg);
     }
 
     endRound(msg) {
       const s = this.s, r = s.r;
       r.outcome = msg;
+      // Every creature that was activated this round now rests.
+      for (const id of Object.values(r.creature)) { const c = this.cr(id); if (c.alive) c.ready = false; }
       s.deck.discard.push(...r.board);
       s.history.push({ round: r.no, gem: `${r.gem.suit} ${r.gem.value}`, kind: r.result.kind, winner: r.result.winner ?? (r.result.showdown ? r.result.showdown.gemTo : null) });
       s.phase = 'roundEnd';
@@ -526,7 +572,7 @@
         points: gemPoints(pl.gems, cfg).pts,
         alive: pl.hand.map((id) => {
           const c = this.cr(id);
-          return { power: c.power, land: c.revealed ? c.land : null };
+          return { power: c.power, land: c.revealed ? c.land : null, ready: c.ready };
         }),
         playing: r ? r.playing.includes(pl.id) : false,
         put: r ? r.put[pl.id] || 0 : 0,
@@ -535,7 +581,7 @@
       return {
         me: p, cfg, phase: s.phase, round: s.round, n: s.n,
         mana: me.mana, points: gemPoints(me.gems, cfg).pts,
-        hand: me.hand.map((id) => ({ id, power: this.cr(id).power, land: this.cr(id).land, revealed: this.cr(id).revealed })),
+        hand: me.hand.map((id) => ({ id, power: this.cr(id).power, land: this.cr(id).land, revealed: this.cr(id).revealed, ready: this.cr(id).ready, cost: this.wakeCost(id) })),
         creature: r && r.creature[p] ? { ...this.cr(r.creature[p]) } : null,
         gem: r ? { suit: r.gem.suit, value: r.gemShown ? r.gem.value : null } : null,
         board: r ? r.board.slice() : [],
@@ -561,7 +607,7 @@
 
   function cardText(c) { return c.kind === 'land' ? `${c.land} land` : `number ${c.n}`; }
 
-  const ENGINE = { Game, target, chances, resolveShowdown, gemPoints, cardText, mulberry32, shuffle, diceDist, LAND_NAMES, GEM_NAMES };
+  const ENGINE = { Game, target, chances, resolveShowdown, hasJester, gemPoints, cardText, mulberry32, shuffle, diceDist, LAND_NAMES, GEM_NAMES };
   Object.assign(OAK, ENGINE);
   if (typeof module !== 'undefined') module.exports = ENGINE;
 })(typeof window !== 'undefined' ? window : globalThis);
