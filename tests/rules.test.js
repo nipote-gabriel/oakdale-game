@@ -1,86 +1,178 @@
-// Rule checks for Hold'em. Usage: node tests/rules.test.js
+// Rule tests for Cypher of Kingdoms. Run: node tests/rules.test.js
+require('../js/config.js');
+require('../js/data.js');
+const E = require('../js/engine.js');
 require('../js/ai.js');
 const OAK = globalThis.OAK;
-const assert = require('assert');
-let n = 0;
-const test = (name, fn) => { fn(); n++; console.log('ok -', name); };
-const cfg = OAK.CONFIG, M = OAK.MONSTERS;
+const cfg = OAK.CONFIG;
 
-function rigged(armies, opts = {}) {
-  const g = new OAK.Game({ seed: opts.seed || 1, controllers: ['human', 'human'] });
-  g.setArmy(0, armies[0], { skipValidation: true });
-  g.setArmy(1, armies[1], { skipValidation: true });
-  g.nextHand();
+let pass = 0, fail = 0;
+function test(name, fn) {
+  try { fn(); pass++; console.log('  ok  ' + name); }
+  catch (e) { fail++; console.log('  FAIL ' + name + '\n       ' + e.message); }
+}
+function eq(a, b, msg) { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${msg || ''} expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`); }
+function ok(c, msg) { if (!c) throw new Error(msg || 'assertion failed'); }
+// An rng that rolls the given dice faces in order.
+const faces = (...f) => { let i = 0; return () => (f[i++] - 0.5) / 6; };
+const land = (l) => ({ kind: 'land', land: l });
+const num = (n) => ({ kind: 'number', n });
+
+console.log('Cypher of Kingdoms — rules');
+
+test('target: +2 per matching land, -2 once for an opposite land', () => {
+  eq(E.target(7, 'Forest', [], cfg).target, 7);
+  eq(E.target(7, 'Forest', [land('Forest'), land('Forest')], cfg).target, 11);
+  eq(E.target(7, 'Forest', [land('Desert'), land('Desert')], cfg).target, 5, 'penalty applies once');
+  eq(E.target(7, 'Swamp', [land('Mountain'), land('Swamp')], cfg).target, 7);
+  eq(E.target(7, 'Forest', [land('Swamp')], cfg).target, 7, 'non-opposite lands do nothing');
+});
+
+test('target: each number equal to the power gives an extra roll', () => {
+  eq(E.target(5, 'Forest', [num(5), num(5), num(4)], cfg).rolls, 3);
+  eq(E.target(5, 'Forest', [num(6)], cfg).rolls, 1);
+});
+
+test('chances add up and extra rolls help', () => {
+  const one = E.chances(7, 1, cfg), two = E.chances(7, 2, cfg);
+  ok(Math.abs(one.kill + one.hit + one.miss - 1) < 1e-9);
+  ok(Math.abs(one.kill - 6 / 36) < 1e-9, 'exact 7 is 6/36');
+  ok(Math.abs(one.hit - 15 / 36) < 1e-9, 'under 7 is 15/36');
+  ok(two.kill > one.kill && two.miss < one.miss);
+  eq(E.chances(0, 1, cfg).miss, 1, 'power 0 can never hit');
+  ok(Math.abs(E.chances(13, 1, cfg).hit - 1) < 1e-9, 'target 13 always hits');
+});
+
+test('showdown: one exact roll kills every other creature and takes all', () => {
+  const r = E.resolveShowdown([{ p: 0, power: 7, land: 'Forest' }, { p: 1, power: 12, land: 'Swamp' }], [], cfg, faces(3, 4, 1, 1));
+  eq(r.kind, 'kill'); eq(r.dead, [1]); eq(r.shares, [0]); eq(r.gemTo, 0);
+});
+
+test('showdown: two exact rolls slay each other; spoils to the bank', () => {
+  const r = E.resolveShowdown([{ p: 0, power: 7, land: 'Forest' }, { p: 1, power: 4, land: 'Swamp' }], [], cfg, faces(3, 4, 2, 2));
+  eq(r.kind, 'mutual'); eq(r.dead, [0, 1]); ok(r.toBank); eq(r.gemTo, null);
+});
+
+test('showdown: hitters split; the highest hitting roll takes the gem; ties return it', () => {
+  let r = E.resolveShowdown([{ p: 0, power: 12, land: 'Forest' }, { p: 1, power: 10, land: 'Swamp' }], [], cfg, faces(5, 5, 3, 3));
+  eq(r.kind, 'hit'); eq(r.shares, [0, 1]); eq(r.gemTo, 0); eq(r.dead, []);
+  r = E.resolveShowdown([{ p: 0, power: 12, land: 'Forest' }, { p: 1, power: 10, land: 'Swamp' }], [], cfg, faces(4, 4, 4, 4));
+  eq(r.gemTo, null, 'tie');
+});
+
+test('showdown: everyone misses → bank', () => {
+  const r = E.resolveShowdown([{ p: 0, power: 3, land: 'Forest' }, { p: 1, power: 2, land: 'Swamp' }], [], cfg, faces(6, 6, 6, 6));
+  eq(r.kind, 'miss'); ok(r.toBank);
+});
+
+test('showdown: a kill on an extra roll counts', () => {
+  const r = E.resolveShowdown([{ p: 0, power: 6, land: 'Forest' }, { p: 1, power: 11, land: 'Swamp' }], [num(6)], cfg, faces(1, 1, 3, 3, 2, 2));
+  eq(r.res[0].rolls.length, 2); eq(r.kind, 'kill'); eq(r.dead, [1]);
+});
+
+function game(seed = 1) {
+  const g = new E.Game({ seed, players: 4, controllers: ['human', 'human', 'human', 'human'], autoAI: false });
+  g.start();
   return g;
 }
 
-test('type triangle and arena', () => {
-  assert.strictEqual(OAK.strength(M.sand_serpent, M.wolf_runner, 'Calm', cfg).total, 5);  // 3 + 2 (Fire beats Grove)
-  assert.strictEqual(OAK.strength(M.wolf_runner, M.sand_serpent, 'Grove', cfg).total, 6); // 5 + 1 arena
-  assert.strictEqual(OAK.strength(M.ironback, M.ash_drake, 'Fire', cfg).total, 7);        // 5 + 2 (Stone beats Fire)
+test('setup: each kingdom has a full 0–12 set and pays the ante', () => {
+  const g = game();
+  for (const pl of g.s.players) {
+    eq(pl.hand.map((id) => g.cr(id).power), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    eq(pl.mana, cfg.startingMana - cfg.ante);
+  }
+  eq(g.s.r.pot, 4 * cfg.ante); eq(g.s.phase, 'ante'); ok(!g.s.r.gemShown);
 });
 
-test('blinds are posted and rise', () => {
-  const g = rigged([['ash_drake', 'ironback'], ['wolf_runner', 'moss_wisp']]);
-  const h = g.s.hand;
-  assert.strictEqual(h.bets[h.dealer], 1);
-  assert.strictEqual(h.bets[1 - h.dealer], 2);
-  assert.deepStrictEqual([g.blinds(4).bb, g.blinds(5).bb], [2, 4]);
+test('a single kingdom opting in claims the gem and pot unopposed', () => {
+  const g = game();
+  g.flipGem();
+  const gem = g.s.r.gem;
+  g.submit(0, { join: true }); g.submit(1, { join: false }); g.submit(2, { join: false }); g.submit(3, { join: false });
+  eq(g.s.phase, 'roundEnd');
+  eq(g.player(0).mana, cfg.startingMana - cfg.ante - cfg.optIn + 4 * cfg.ante + cfg.optIn);
+  eq(g.player(0).gems, [gem]);
 });
 
-function playToShowdown(g, picks) {
-  g.submit(0, { fighter: picks[0] }); g.submit(1, { fighter: picks[1] });
-  // round 1: small blind calls, big blind checks; round 2: both check
-  g.submit(g.s.hand.toAct, { action: 'call' });
-  g.submit(g.s.hand.toAct, { action: 'check' });
-  g.submit(g.s.hand.toAct, { action: 'check' });
-  g.submit(g.s.hand.toAct, { action: 'check' });
+test('nobody opts in: pot goes to the bank and pours into the next pot', () => {
+  const g = game();
+  g.flipGem();
+  for (let p = 0; p < 4; p++) g.submit(p, { join: false });
+  eq(g.s.bank, 4); g.advance();
+  eq(g.s.bank, 0); eq(g.s.r.pot, 8);
+});
+
+function toAuction(seed) {
+  const g = game(seed);
+  g.flipGem();
+  for (let p = 0; p < 4; p++) g.submit(p, { join: true });
+  for (let p = 0; p < 4; p++) g.submit(p, { creature: `c${p}_${7 + p}` });
+  return g;
 }
 
-test('showdown: loser dies, winner takes pot and bounty', () => {
-  const g = rigged([['ash_drake'], ['moss_wisp', 'hive_scout']]);
-  g.s.hand.arena = 'Calm';
-  const d0 = g.s.hand.dealt[0][0], d1 = g.s.hand.dealt[1].find((u) => g.mon(u).defId === 'moss_wisp') || g.s.hand.dealt[1][0];
-  playToShowdown(g, [d0, d1]);
-  assert.strictEqual(g.s.phase, 'handEnd');
-  assert.strictEqual(g.s.hand.result.winner, 0);
-  assert.ok(!g.mon(d1).alive);
-  const lost = M[g.mon(d1).defId].power;
-  assert.strictEqual(g.player(0).chips, 30 + 2 + lost);
-  assert.strictEqual(g.player(1).chips, 30 - 2 - lost);
+test('activation flips two cards, then an auction; retreat ends unopposed', () => {
+  const g = toAuction(3);
+  eq(g.s.phase, 'auction'); eq(g.s.r.board.length, 2);
+  const order = [];
+  while (g.s.r.playing.length > 1) { order.push(g.s.r.toAct); g.submit(g.s.r.toAct, { action: 'fold' }); }
+  eq(g.s.phase, 'roundEnd'); eq(g.s.r.result.kind, 'uncontested');
 });
 
-test('folding saves the monster and loses the bets', () => {
-  const g = rigged([['ash_drake'], ['moss_wisp']]);
-  g.submit(0, { fighter: g.s.hand.dealt[0][0] }); g.submit(1, { fighter: g.s.hand.dealt[1][0] });
-  const sb = g.s.hand.toAct;
-  g.submit(sb, { action: 'fold' });
-  assert.strictEqual(g.player(sb).chips, 29);
-  assert.ok(g.player(0).army.length === 1 && g.player(1).army.length === 1);
+test('auction: checks flip the third card, second auction then a showdown', () => {
+  const g = toAuction(4);
+  for (let i = 0; i < 4; i++) g.submit(g.s.r.toAct, { action: 'check' });
+  eq(g.s.r.board.length, 3); eq(g.s.r.auction, 2);
+  for (let i = 0; i < 4; i++) g.submit(g.s.r.toAct, { action: 'check' });
+  eq(g.s.phase, 'roundEnd'); ok(g.s.r.result.showdown, 'showdown happened');
 });
 
-test('tie kills both fighters', () => {
-  const g = rigged([['wolf_runner', 'moss_wisp'], ['wolf_runner', 'moss_wisp']]);
-  g.s.hand.arena = 'Calm';
-  const f = [0, 1].map((p) => g.s.hand.dealt[p].find((u) => g.mon(u).defId === 'wolf_runner'));
-  playToShowdown(g, f);
-  assert.ok(!g.mon(f[0]).alive && !g.mon(f[1]).alive);
+test('auction: a raise must be met; table cap forbids raises others cannot match', () => {
+  const g = toAuction(5);
+  const p = g.s.r.toAct;
+  g.submit(p, { action: 'raise' });
+  eq(g.s.r.wager, cfg.betUnit[0]);
+  const q = g.s.r.toAct;
+  eq(g.options(q).owe, cfg.betUnit[0]); ok(!g.options(q).canCheck);
+  const g2 = toAuction(6);
+  const a = g2.s.r.toAct;
+  g2.s.players.forEach((pl) => { if (pl.id !== a) pl.mana = 0; });
+  ok(!g2.options(a).canRaise, 'cap');
 });
 
-test('blinded out ends the game', () => {
-  const g = rigged([['ash_drake', 'ironback'], ['wolf_runner', 'moss_wisp']]);
-  g.player(0).chips = 0; g.player(1).chips += 28;
-  g.checkOut();
-  assert.strictEqual(g.s.phase, 'gameOver');
-  assert.strictEqual(g.s.winner, 1);
+test('mana is conserved through a full round', () => {
+  const g = toAuction(7);
+  const total = () => g.s.players.reduce((t, pl) => t + pl.mana, 0) + g.s.bank + (g.s.phase === 'roundEnd' ? 0 : g.s.r.pot);
+  const before = total();
+  g.submit(g.s.r.toAct, { action: 'raise' });
+  while (g.s.phase === 'auction') { const o = g.options(g.s.r.toAct); g.submit(g.s.r.toAct, { action: o.owe ? 'call' : 'check' }); }
+  eq(total(), before);
 });
 
-test('AI view hides the opponent dealt cards and fighter', () => {
-  const g = new OAK.Game({ seed: 9 });
-  g.start(['ash_drake', 'ironback', 'wolf_runner', 'mire_stalker', 'hive_scout', 'moss_wisp']);
+test('viewFor never shows a rival\'s active creature', () => {
+  const g = toAuction(8);
   const v = g.viewFor(1);
-  const mine = g.s.hand.dealt[0];
-  assert.ok(!JSON.stringify(v).includes(`"${mine[0]}"`));
+  ok(v.creature && v.creature.id === 'c1_8');
+  const txt = JSON.stringify(v.others);
+  ok(!txt.includes('c0_7') && !txt.includes('"land":"'), 'no creature ids or unrevealed lands');
 });
 
-console.log(`\n${n} tests passed`);
+test('cypher win: 5 points in every suit ends the game', () => {
+  const g = game(9);
+  g.player(2).gems = E.GEM_NAMES.map((suit) => ({ suit, value: 5 }));
+  g.flipGem();
+  for (let p = 0; p < 4; p++) g.submit(p, { join: false });
+  eq(g.s.phase, 'gameOver'); eq(g.s.winner, 2);
+});
+
+test('a kingdom that cannot pay the ante falls', () => {
+  const g = game(10);
+  g.flipGem();
+  for (let p = 0; p < 4; p++) g.submit(p, { join: false });
+  g.player(3).mana = 0;
+  g.advance();
+  ok(g.player(3).out);
+});
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

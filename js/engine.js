@@ -1,21 +1,20 @@
 /*
- * Oakdale Bestiary: Hold'em. Rules engine (no DOM).
+ * Cypher of Kingdoms — rules engine (no DOM).
  *
- * Hand flow: post blinds → deal 2 monsters each → both secretly pick a
- * fighter → betting round 1 → Arena revealed → betting round 2 → showdown.
- * The loser's fighter dies. Folding saves your monster but loses your bets.
- * A player out of supplies or monsters is out of the game.
- *
- * All randomness comes from a seeded PRNG. AI decisions use viewFor(p),
- * which hides the opponent's dealt monsters and chosen fighter.
+ * Round: ante → gem revealed → opt in or sit out → each player activates a
+ * creature face down → 2 battlefield cards → auction 1 → 1 more card →
+ * auction 2 → showdown with dice. Randomness comes from a seeded PRNG.
+ * AI players decide from viewFor(p), which hides other players' creatures.
  */
 (function (root) {
-  if (typeof module !== 'undefined' && !(root.OAK && root.OAK.MONSTERS)) {
+  if (typeof module !== 'undefined' && !(root.OAK && root.OAK.RANKS)) {
     require('./config.js');
     require('./data.js');
   }
   const OAK = root.OAK;
-  const { MONSTERS, TYPES, ARENA_DECK } = OAK;
+  const { LANDS, GEMS, RANKS, KINGDOMS } = OAK;
+  const LAND_NAMES = Object.keys(LANDS);
+  const GEM_NAMES = Object.keys(GEMS);
 
   function mulberry32(seed) {
     let a = seed >>> 0;
@@ -33,416 +32,536 @@
     }
     return arr;
   }
+  const sum = (a) => a.reduce((x, y) => x + y, 0);
 
-  // Strength of `def` fighting `foe` in `arena`, with a readable breakdown.
-  function strength(def, foe, arena, cfg) {
-    const parts = [{ label: 'Power', value: def.power }];
-    if (foe && TYPES[def.type].beats === foe.type) parts.push({ label: `${def.type} beats ${foe.type}`, value: cfg.typeAdvantage });
-    if (arena === def.type) parts.push({ label: `${arena} Arena`, value: cfg.arenaBonus });
-    return { total: parts.reduce((s, p) => s + p.value, 0), parts };
+  // ------------------------------------------------------------ combat maths
+  // Target number for a creature given the battlefield cards shown.
+  function target(power, land, board, cfg) {
+    const parts = [{ label: 'Power', value: power }];
+    const match = board.filter((c) => c.kind === 'land' && c.land === land).length;
+    if (match) parts.push({ label: `${match} ${land} land${match > 1 ? 's' : ''}`, value: match * cfg.landBonus });
+    const opp = LANDS[land].opposite;
+    if (board.some((c) => c.kind === 'land' && c.land === opp)) parts.push({ label: `${opp} present (opposite)`, value: cfg.oppositePenalty });
+    const rolls = 1 + board.filter((c) => c.kind === 'number' && c.n === power).length;
+    return { target: sum(parts.map((p) => p.value)), parts, rolls };
   }
 
+  // Distribution of the dice total.
+  function diceDist(cfg) {
+    let dist = [1];
+    for (let d = 0; d < cfg.dice; d++) {
+      const next = new Array(dist.length + cfg.sides).fill(0);
+      dist.forEach((p, s) => { for (let f = 1; f <= cfg.sides; f++) next[s + f] += p / cfg.sides; });
+      dist = next;
+    }
+    return dist;
+  }
+
+  // Chances for one creature: kill (any roll exactly on target) and hit
+  // (no kill, at least one roll under target), over `rolls` attempts.
+  function chances(t, rolls, cfg) {
+    const dist = diceDist(cfg);
+    const pKill1 = dist[t] || 0;
+    let pUnder1 = 0;
+    dist.forEach((p, s) => { if (s < t) pUnder1 += p; });
+    const pNoKill = Math.pow(1 - pKill1, rolls);
+    const pMissAll = Math.pow(1 - pKill1 - pUnder1, rolls);
+    return { kill: 1 - pNoKill, hit: pNoKill - pMissAll, miss: pMissAll };
+  }
+
+  function rollDice(rng, cfg) {
+    const d = [];
+    for (let i = 0; i < cfg.dice; i++) d.push(1 + Math.floor(rng() * cfg.sides));
+    return d;
+  }
+
+  /*
+   * Resolve a showdown. entries: [{p, power, land}]. Returns each player's
+   * rolls and best outcome, then who wins what:
+   *  - one exact roll (kill): that creature slays all others, takes pot + gem
+   *  - two or more kills: everyone dies, spoils go to the bank
+   *  - otherwise hitters split the pot; the highest hitting roll takes the gem
+   *  - nobody hits: spoils go to the bank
+   */
+  function resolveShowdown(entries, board, cfg, rng) {
+    const res = entries.map((e) => {
+      const t = target(e.power, e.land, board, cfg);
+      const rolls = [];
+      for (let i = 0; i < t.rolls; i++) {
+        const dice = rollDice(rng, cfg);
+        const total = sum(dice);
+        rolls.push({ dice, total, outcome: total === t.target ? 'kill' : total < t.target ? 'hit' : 'miss' });
+      }
+      const kill = rolls.find((r) => r.outcome === 'kill');
+      const hits = rolls.filter((r) => r.outcome === 'hit');
+      const best = kill || (hits.length ? hits.reduce((a, b) => (b.total > a.total ? b : a)) : rolls[0]);
+      return { ...e, t, rolls, best: best.outcome, bestTotal: best.total };
+    });
+    const killers = res.filter((r) => r.best === 'kill').map((r) => r.p);
+    const hitters = res.filter((r) => r.best === 'hit').map((r) => r.p);
+    const out = { res, killers, hitters, dead: [], shares: [], gemTo: null, toBank: false, kind: '' };
+    if (killers.length >= 2) {
+      out.kind = 'mutual';
+      out.dead = res.map((r) => r.p);
+      out.toBank = true;
+    } else if (killers.length === 1) {
+      out.kind = 'kill';
+      out.dead = res.filter((r) => r.p !== killers[0]).map((r) => r.p);
+      out.shares = [killers[0]];
+      out.gemTo = killers[0];
+    } else if (hitters.length) {
+      out.kind = 'hit';
+      out.shares = hitters;
+      const top = Math.max(...res.filter((r) => r.best === 'hit').map((r) => r.bestTotal));
+      const atTop = res.filter((r) => r.best === 'hit' && r.bestTotal === top);
+      out.gemTo = atTop.length === 1 ? atTop[0].p : null;
+    } else {
+      out.kind = 'miss';
+      out.toBank = true;
+    }
+    return out;
+  }
+
+  // Gem points per suit and overall progress (capped at the goal per suit).
+  function gemPoints(gems, cfg) {
+    const pts = Object.fromEntries(GEM_NAMES.map((g) => [g, 0]));
+    for (const g of gems) pts[g.suit] += g.value;
+    const progress = sum(GEM_NAMES.map((g) => Math.min(cfg.gemGoal, pts[g])));
+    const done = GEM_NAMES.every((g) => pts[g] >= cfg.gemGoal);
+    return { pts, progress, done };
+  }
+
+  // =================================================================== Game
   class Game {
     constructor(opts = {}) {
-      this.cfg = OAK.CONFIG;
+      this.cfg = Object.assign({}, OAK.CONFIG, opts.config || {});
+      const cfg = this.cfg;
       const seed = opts.seed != null ? opts.seed >>> 0 : (Math.random() * 2 ** 32) >>> 0;
       this.rng = mulberry32(seed);
       this.aiRng = mulberry32(seed ^ 0x9e3779b9);
       this.ai = opts.ai || OAK.AI;
-      const pers = ['aggressive', 'cautious', 'tricky'];
-      const pick = (p) => (p && p !== 'random' ? p : pers[Math.floor(this.rng() * pers.length)]);
-      const ctl = opts.controllers || ['human', 'ai'];
       this.pending = {};
-      this.s = {
-        seed,
-        phase: 'setup',
-        handNo: 0,
-        dealer: 1,
-        players: [0, 1].map((i) => ({
-          id: i,
-          name: i === 0 ? 'You' : 'Rival',
-          controller: ctl[i],
-          personality: ctl[i] === 'ai' ? pick(i === 0 ? opts.personality0 : opts.personality) : null,
-          chips: this.cfg.startingSupplies,
-          army: [],
-          fallen: [],
-        })),
-        monsters: {},
-        nextUid: 1,
-        arenaDeck: shuffle(ARENA_DECK.slice(), this.rng),
-        arenaDiscard: [],
-        hand: null,
-        log: [],
-        history: [],
-        winner: null,
-        endReason: '',
-      };
+      this.autoAI = opts.autoAI !== false; // the UI turns this off to pace rival moves
+      const n = Math.max(2, Math.min(4, opts.players || cfg.players));
+      const ctl = opts.controllers || ['human', 'ai', 'ai', 'ai'];
+      const pers = ['bold', 'wary', 'cunning'];
+      const s = (this.s = {
+        seed, n, round: 0, phase: 'setup', dealer: n - 1,
+        players: [], creatures: {}, deck: { draw: [], discard: [] }, gemPile: [],
+        bank: 0, r: null, log: [], history: [], winner: null, endReason: '',
+      });
+      for (let i = 0; i < n; i++) {
+        const k = KINGDOMS[i];
+        const pl = {
+          id: i, name: k.name, controller: ctl[i] || 'ai',
+          personality: (opts.personalities && opts.personalities[i]) || pers[(i + Math.floor(this.rng() * 3)) % 3],
+          mana: cfg.startingMana, hand: [], dead: [], gems: [], out: false,
+        };
+        if (pl.controller === 'human') pl.personality = null;
+        // A full set 0–12 with random lands.
+        for (const rk of RANKS) {
+          const id = `c${i}_${rk.power}`;
+          s.creatures[id] = { id, owner: i, power: rk.power, land: LAND_NAMES[Math.floor(this.rng() * 4)], alive: true, revealed: false };
+          pl.hand.push(id);
+        }
+        s.players.push(pl);
+      }
+      for (const land of LAND_NAMES) for (let c = 0; c < cfg.terrainCopies; c++) s.deck.draw.push({ kind: 'land', land });
+      for (const rk of RANKS) for (let c = 0; c < cfg.numberCopies; c++) s.deck.draw.push({ kind: 'number', n: rk.power });
+      shuffle(s.deck.draw, this.rng);
+      for (const suit of GEM_NAMES) for (const value of cfg.gemValues) for (let c = 0; c < cfg.gemCopies; c++) s.gemPile.push({ suit, value });
+      shuffle(s.gemPile, this.rng);
     }
 
     // ------------------------------------------------------------- helpers
-    log(text, kind = 'info') { this.s.log.push({ hand: this.s.handNo, text, kind }); }
+    log(text, kind = 'info') { this.s.log.push({ round: this.s.round, text, kind }); }
     player(p) { return this.s.players[p]; }
-    mon(uid) { return this.s.monsters[uid]; }
-    def(uid) { return MONSTERS[this.s.monsters[uid].defId]; }
-    name(uid) { return this.def(uid).name; }
+    cr(id) { return this.s.creatures[id]; }
+    crName(id) { const c = this.cr(id); return `${c.land} ${RANKS[c.power].name} (${c.power})`; }
     v(p, you, they) { return this.player(p).name === 'You' ? you : they; }
+    seats(from) { const out = []; for (let i = 1; i <= this.s.n; i++) out.push((from + i) % this.s.n); return out; }
+    live() { return this.s.players.filter((p) => !p.out).map((p) => p.id); }
+    points(p) { return gemPoints(this.player(p).gems, this.cfg); }
 
-    blinds(handNo = this.s.handNo) {
-      const L = this.cfg.blindLevels;
-      const i = Math.min(L.length - 1, Math.floor((handNo - 1) / this.cfg.handsPerLevel));
-      const nextIn = i === L.length - 1 ? null : this.cfg.handsPerLevel - ((handNo - 1) % this.cfg.handsPerLevel);
-      return { sb: L[i][0], bb: L[i][1], level: i + 1, nextIn, next: L[i + 1] || null };
+    draw() {
+      const d = this.s.deck;
+      if (!d.draw.length) { d.draw = shuffle(d.discard, this.rng); d.discard = []; this.log('The battlefield deck is reshuffled.', 'system'); }
+      return d.draw.pop();
+    }
+    returnGem(g) {
+      const pile = this.s.gemPile;
+      pile.splice(Math.floor(this.rng() * (pile.length + 1)), 0, g);
     }
 
-    validateArmy(defIds) {
-      const c = this.cfg;
-      if (defIds.length !== c.armySize) return `Choose exactly ${c.armySize} monsters.`;
-      if (new Set(defIds).size !== defIds.length) return 'Each monster can only be picked once.';
-      if (defIds.some((d) => !MONSTERS[d])) return 'Unknown monster.';
-      const total = defIds.reduce((s, d) => s + MONSTERS[d].power, 0);
-      if (total > c.armyPowerCap) return `Total Power ${total} is over the cap of ${c.armyPowerCap}.`;
-      return null;
+    start() {
+      this.log(`Darkness falls. ${this.s.n} kingdoms race to unlock the cypher.`, 'header');
+      this.startRound();
+      if (this.autoAI) this.fillAI();
     }
 
-    setArmy(p, defIds, opts = {}) {
-      const err = opts.skipValidation ? null : this.validateArmy(defIds);
-      if (err) throw new Error(err);
-      this.player(p).army = defIds.map((d) => {
-        const uid = 'm' + this.s.nextUid++;
-        this.s.monsters[uid] = { uid, defId: d, owner: p, alive: true };
-        return uid;
-      });
-    }
-
-    start(humanArmy) {
-      this.s.players.forEach((pl, i) => {
-        if (pl.controller === 'ai') this.setArmy(i, this.ai.buildArmy(pl.personality, this.cfg, this.aiRng));
-        else if (humanArmy) this.setArmy(i, humanArmy);
-      });
-      this.log('Both armies are public. Nobody knows which monsters will be dealt.', 'system');
-      this.nextHand();
-    }
-
-    // ---------------------------------------------------------------- hand
-    nextHand() {
-      const s = this.s;
-      s.handNo += 1;
-      s.dealer = 1 - s.dealer;
-      const b = this.blinds();
-      const d = s.dealer, o = 1 - d;
-      if (!s.arenaDeck.length) { s.arenaDeck = shuffle(s.arenaDiscard, this.rng); s.arenaDiscard = []; }
-      const h = {
-        no: s.handNo, dealer: d, sb: b.sb, bb: b.bb,
-        dealt: [[], []], fighter: [null, null],
-        arena: s.arenaDeck.pop(), arenaShown: false,
-        pot: 0, bets: [0, 0], committed: [0, 0],
-        round: 1, toAct: d, raises: 1, acted: [false, false], allIn: [false, false],
-        folded: null, lastAction: ['', ''], result: null,
-      };
-      s.hand = h;
-      if (b.level > 1 && b.level !== this.blinds(s.handNo - 1).level) this.log(`Blinds rise to ${b.sb}/${b.bb}!`, 'bet');
-      this.log(`— Hand ${s.handNo} · blinds ${b.sb}/${b.bb} —`, 'header');
-      this.postBlind(d, b.sb, 'small blind');
-      this.postBlind(o, b.bb, 'big blind');
-      for (const p of [0, 1]) {
-        const army = shuffle(this.player(p).army.slice(), this.rng);
-        h.dealt[p] = army.slice(0, Math.min(this.cfg.dealtPerHand, army.length));
+    // --------------------------------------------------------------- round
+    startRound() {
+      const s = this.s, cfg = this.cfg;
+      s.round += 1;
+      // Kingdoms that cannot pay the ante, or have no creatures, are out.
+      for (const pl of s.players) {
+        if (!pl.out && (pl.mana < cfg.ante || pl.hand.length === 0)) {
+          pl.out = true;
+          this.log(`${pl.name} ${pl.hand.length ? 'can no longer pay the ante' : 'has no creatures left'} and falls to the darkness.`, 'loss');
+        }
       }
-      s.phase = 'pick';
-      this.fillAI();
+      s.phase = 'starting';
+      if (this.checkEnd()) return;
+      do { s.dealer = (s.dealer + 1) % s.n; } while (s.players[s.dealer].out);
+      if (!s.gemPile.length) return this.finish('The gem pile is empty.');
+      const r = (s.r = {
+        no: s.round, gem: s.gemPile.pop(), gemShown: false, pot: 0,
+        playing: [], sitting: [], creature: {}, board: [], auction: 0,
+        wager: 0, put: {}, needs: [], toAct: null, raises: 0, last: {}, result: null, outcome: '',
+      });
+      this.log(`— Round ${s.round} — the next gem is ${r.gem.suit}.`, 'header');
+      for (const p of this.live()) {
+        this.player(p).mana -= cfg.ante;
+        r.pot += cfg.ante;
+        r.last[p] = `ante ${cfg.ante}`;
+      }
+      this.log(`Everyone antes ${cfg.ante} mana.`);
+      if (cfg.bankFeedsNextPot && s.bank) {
+        r.pot += s.bank;
+        this.log(`The bank pours ${s.bank} mana into the pot.`, 'system');
+        s.bank = 0;
+      }
+      s.phase = 'ante';
     }
 
-    postBlind(p, amt, label) {
-      const h = this.s.hand, pl = this.player(p);
-      const a = Math.min(amt, pl.chips);
-      this.pay(p, a);
-      h.lastAction[p] = `${label} ${a}`;
-      this.log(`${pl.name} post${this.v(p, '', 's')} the ${label} (${a})${h.allIn[p] ? ' — all in!' : ''}.`);
+    // Human presses "flip the gem" (AI-only games flip at once).
+    flipGem() {
+      const s = this.s, r = s.r;
+      if (s.phase !== 'ante') return;
+      r.gemShown = true;
+      this.log(`The gem is revealed: ${r.gem.suit} ${r.gem.value}.`, 'reveal');
+      s.phase = 'optin';
+      if (this.autoAI) this.fillAI();
     }
 
-    pay(p, amt) {
-      const h = this.s.hand, pl = this.player(p);
-      pl.chips -= amt;
-      h.bets[p] += amt;
-      h.committed[p] += amt;
-      if (pl.chips === 0) h.allIn[p] = true;
-    }
-
-    // Who must act now.
     actors() {
-      const s = this.s;
-      if (s.phase === 'pick') return [0, 1].filter((p) => !(p in this.pending));
-      if (s.phase === 'bet') return [s.hand.toAct];
+      const s = this.s, r = s.r;
+      if (!r) return [];
+      if (s.phase === 'optin') return this.live().filter((p) => !(p in this.pending));
+      if (s.phase === 'activate') return r.playing.filter((p) => !(p in this.pending));
+      if (s.phase === 'auction') return [r.toAct];
       return [];
     }
 
-    // Legal betting options for p.
     options(p) {
-      const h = this.s.hand, pl = this.player(p), o = 1 - p;
-      const toCall = Math.max(0, h.bets[o] - h.bets[p]);
-      const opts = {
-        toCall, callCost: Math.min(toCall, pl.chips),
-        canCheck: toCall === 0, canCall: toCall > 0, canFold: toCall > 0,
-        canRaise: false, raiseCost: 0, raiseTo: 0, raiseIsBet: false,
-      };
-      if (h.raises < this.cfg.maxRaisesPerRound && pl.chips > toCall && !h.allIn[o]) {
-        opts.canRaise = true;
-        opts.raiseCost = Math.min(pl.chips, toCall + h.bb);
-        opts.raiseTo = h.bets[p] + opts.raiseCost;
-        opts.raiseIsBet = h.bets[0] === 0 && h.bets[1] === 0;
+      const r = this.s.r, cfg = this.cfg, pl = this.player(p);
+      const unit = cfg.betUnit[r.auction - 1];
+      const owe = r.wager - (r.put[p] || 0);
+      const o = { owe, unit, canCheck: owe === 0, canCall: owe > 0 && pl.mana >= owe, canFold: true, canRaise: false, raiseCost: 0, raiseTo: 0 };
+      // Table cap: nobody may raise beyond what every other player can still match.
+      const next = r.wager + unit;
+      const others = r.playing.filter((q) => q !== p);
+      if (r.raises < cfg.maxRaisesPerAuction && pl.mana >= next - (r.put[p] || 0) && others.every((q) => this.player(q).mana >= next - (r.put[q] || 0))) {
+        o.canRaise = true;
+        o.raiseCost = next - (r.put[p] || 0);
+        o.raiseTo = next;
+        o.isBet = r.wager === 0;
       }
-      return opts;
+      return o;
     }
 
     submit(p, x) {
-      const s = this.s;
-      if (s.phase === 'pick') {
-        if (p in this.pending) throw new Error('Already picked.');
-        if (!s.hand.dealt[p].includes(x.fighter)) throw new Error('Pick one of the monsters you were dealt.');
-        this.pending[p] = x;
-        if (0 in this.pending && 1 in this.pending) this.resolvePick();
-        else this.fillAI();
-        return;
-      }
-      if (s.phase === 'bet') {
-        if (s.hand.toAct !== p) throw new Error('Not your turn.');
-        this.act(p, x.action);
-        return;
-      }
-      throw new Error('Nothing to do now.');
+      this._submit(p, x);
+      if (this.autoAI) this.fillAI();
     }
 
-    // Let AI players act until a human must act. `step` limits it to one AI
-    // action so the interface can pace the rival's moves.
+    _submit(p, x) {
+      const s = this.s, r = s.r;
+      x = x || {};
+      if (s.phase === 'optin') {
+        if (!this.actors().includes(p)) throw new Error('Already decided.');
+        if (x.join && this.player(p).mana < this.cfg.optIn) throw new Error('Not enough mana to join.');
+        this.pending[p] = { join: !!x.join };
+      } else if (s.phase === 'activate') {
+        if (!this.actors().includes(p)) throw new Error('Already chosen.');
+        if (!this.player(p).hand.includes(x.creature)) throw new Error('Choose one of your living creatures.');
+        this.pending[p] = { creature: x.creature };
+      } else if (s.phase === 'auction') {
+        if (r.toAct !== p) throw new Error('Not your turn.');
+        return this.act(p, x.action);
+      } else throw new Error('Nothing to do now.');
+      if (!this.actors().length) this.resolveSimultaneous();
+    }
+
+    // Run AI turns. With `step`, stop after one AI move so the interface
+    // can show each rival's move. Returns true if an AI moved.
     fillAI(step) {
-      for (let guard = 0; guard < 60; guard++) {
-        const actors = this.actors().filter((p) => this.player(p).controller === 'ai');
-        if (!actors.length) return false;
-        if (step && this.s.phase === 'bet' && guard > 0) return true;
-        const p = actors[0];
-        const x = this.ai.decide(this.s.phase, this.viewFor(p), this.player(p).personality, this.aiRng);
-        if (this.s.phase === 'pick') {
-          this.pending[p] = x;
-          if (0 in this.pending && 1 in this.pending) this.resolvePick();
-        } else this.act(p, x.action);
-        if (step && this.s.phase !== 'pick') return true;
+      let moved = false;
+      for (let guard = 0; guard < 200; guard++) {
+        const s = this.s;
+        if (s.phase === 'ante' && s.players.every((pl) => pl.controller === 'ai' || pl.out)) { this.flipGem(); continue; }
+        const ai = this.actors().filter((p) => this.player(p).controller === 'ai');
+        if (!ai.length) return moved;
+        const p = ai[0];
+        const x = this.ai.decide(s.phase, this.viewFor(p), this.player(p).personality, this.aiRng);
+        this._submit(p, x);
+        moved = true;
+        if (step) return true;
       }
-      return false;
+      return moved;
     }
+    aiToAct() { return this.actors().some((p) => this.player(p).controller === 'ai'); }
 
-    // True when the AI is the next to act (the UI uses this to pace moves).
-    aiToAct() {
-      return this.actors().some((p) => this.player(p).controller === 'ai') && !(this.s.phase === 'pick' && this.actors().length > 1);
-    }
-
-    resolvePick() {
-      const h = this.s.hand;
-      for (const p of [0, 1]) h.fighter[p] = this.pending[p].fighter;
+    resolveSimultaneous() {
+      const s = this.s, r = s.r, cfg = this.cfg;
+      const px = this.pending;
       this.pending = {};
-      this.log('Both fighters step forward, face down.');
-      this.startRound(1);
+      if (s.phase === 'optin') {
+        for (const p of this.live()) {
+          const pl = this.player(p);
+          if (px[p].join) { pl.mana -= cfg.optIn; r.pot += cfg.optIn; r.playing.push(p); r.last[p] = `in (+${cfg.optIn})`; }
+          else { r.sitting.push(p); r.last[p] = 'sits out'; }
+        }
+        r.playing.sort((a, b) => this.seats(s.dealer).indexOf(a) - this.seats(s.dealer).indexOf(b));
+        this.log(`${r.playing.length ? r.playing.map((p) => this.player(p).name).join(', ') : 'Nobody'} ${r.playing.length === 1 ? 'opts' : 'opt'} in${r.sitting.length ? `; ${r.sitting.map((p) => this.player(p).name).join(', ')} sit${r.sitting.length === 1 && r.sitting[0] !== 0 ? 's' : ''} out` : ''}.`);
+        if (!r.playing.length) return this.toBank('Nobody opts in.');
+        if (r.playing.length === 1) return this.uncontested(r.playing[0]);
+        s.phase = 'activate';
+        return;
+      }
+      if (s.phase === 'activate') {
+        for (const p of r.playing) r.creature[p] = px[p].creature;
+        this.log('Each kingdom activates a creature, face down.');
+        this.flip(cfg.boardCards[0]);
+        return this.startAuction(1);
+      }
     }
 
-    startRound(r) {
-      const s = this.s, h = s.hand;
-      h.round = r;
-      h.acted = [false, false];
-      if (r === 2) {
-        h.pot += h.bets[0] + h.bets[1];
-        h.bets = [0, 0];
-        h.raises = 0;
-        h.lastAction = ['', ''];
-        h.toAct = 1 - h.dealer; // big blind acts first after the Arena
-      } else h.toAct = h.dealer; // small blind acts first before it
-      s.phase = 'bet';
-      // If someone is all in, the other may only call or fold (if behind).
-      if (h.allIn[0] || h.allIn[1]) {
-        const behind = [0, 1].find((p) => !h.allIn[p] && h.bets[p] < h.bets[1 - p]);
-        if (behind != null) { h.toAct = behind; return; }
-        return this.endRound();
-      }
+    flip(n) {
+      const r = this.s.r;
+      const cards = [];
+      for (let i = 0; i < n; i++) { const c = this.draw(); r.board.push(c); cards.push(c); }
+      this.log(`Battlefield: ${cards.map(cardText).join(', ')}.`, 'reveal');
+    }
+
+    startAuction(k) {
+      const s = this.s, r = s.r;
+      r.auction = k;
+      r.wager = 0; r.put = {}; r.raises = 0;
+      r.needs = this.seats(s.dealer).filter((p) => r.playing.includes(p));
+      r.toAct = r.needs[0];
+      for (const p of r.playing) r.last[p] = '';
+      s.phase = 'auction';
     }
 
     act(p, action) {
-      const h = this.s.hand, pl = this.player(p), o = 1 - p;
-      const op = this.options(p);
+      const s = this.s, r = s.r, pl = this.player(p);
+      const o = this.options(p);
+      const pay = (n) => { pl.mana -= n; r.pot += n; r.put[p] = (r.put[p] || 0) + n; };
       if (action === 'fold') {
-        if (!op.canFold) throw new Error('Nothing to call: check instead.');
-        h.folded = p;
-        h.lastAction[p] = 'fold';
-        this.log(`${pl.name} fold${this.v(p, '', 's')}. Both fighters return to camp unseen.`, 'loss');
-        return this.finishHand(o, null);
-      }
-      if (action === 'check') {
-        if (!op.canCheck) throw new Error('You must call, raise or fold.');
-        h.lastAction[p] = 'check';
+        r.playing = r.playing.filter((q) => q !== p);
+        r.needs = r.needs.filter((q) => q !== p);
+        r.last[p] = 'retreats';
+        this.log(`${pl.name} retreat${this.v(p, '', 's')}.`, 'loss');
+        if (r.playing.length === 1) return this.uncontested(r.playing[0]);
+      } else if (action === 'check') {
+        if (!o.canCheck) throw new Error(`You must call ${o.owe}, raise or retreat.`);
+        r.needs = r.needs.filter((q) => q !== p);
+        r.last[p] = 'check';
         this.log(`${pl.name} check${this.v(p, '', 's')}.`);
       } else if (action === 'call') {
-        if (!op.canCall) throw new Error('Nothing to call.');
-        this.pay(p, op.callCost);
-        h.lastAction[p] = `call ${op.callCost}`;
-        this.log(`${pl.name} call${this.v(p, '', 's')} ${op.callCost}${h.allIn[p] ? ' — all in!' : ''}.`);
+        if (!o.canCall) throw new Error('Cannot call.');
+        pay(o.owe);
+        r.needs = r.needs.filter((q) => q !== p);
+        r.last[p] = `call ${o.owe}`;
+        this.log(`${pl.name} meet${this.v(p, '', 's')} the wager (${o.owe}).`);
       } else if (action === 'raise') {
-        if (!op.canRaise) throw new Error('You cannot raise now.');
-        this.pay(p, op.raiseCost);
-        h.raises += 1;
-        h.acted[o] = false;
-        const word = op.raiseIsBet ? 'bet' : 'raise';
-        h.lastAction[p] = `${word} ${h.bets[p]}`;
-        this.log(`${pl.name} ${word}${this.v(p, '', 's')} ${op.raiseIsBet ? '' : 'to '}${h.bets[p]}${h.allIn[p] ? ' — all in!' : ''}.`, 'bet');
+        if (!o.canRaise) throw new Error('Cannot raise now.');
+        pay(o.raiseCost);
+        r.wager = o.raiseTo;
+        r.raises += 1;
+        r.needs = this.seats(p).filter((q) => q !== p && r.playing.includes(q));
+        r.last[p] = `${o.isBet ? 'bid' : 'raise to'} ${r.wager}`;
+        this.log(`${pl.name} ${o.isBet ? 'bid' : 'raise'}${this.v(p, '', 's')} ${o.isBet ? '' : 'to '}${r.wager} for the gem.`, 'bet');
       } else throw new Error('Unknown action.');
-      h.acted[p] = true;
-      const bothActedEven = h.acted[0] && h.acted[1] && h.bets[0] === h.bets[1];
-      const calledAllIn = action === 'call' && h.allIn[p];          // short call: nothing more to bet
-      const coveredAllIn = h.allIn[o] && h.bets[p] >= h.bets[o];    // opponent can't act again
-      if (bothActedEven || calledAllIn || coveredAllIn) return this.endRound();
-      h.toAct = o;
+      if (!r.needs.length) return this.endAuction();
+      r.toAct = this.seats(p).find((q) => r.needs.includes(q));
     }
 
-    endRound() {
-      const s = this.s, h = s.hand;
-      // Return any uncalled excess.
-      const diff = h.bets[0] - h.bets[1];
-      if (diff !== 0) {
-        const p = diff > 0 ? 0 : 1;
-        const refund = Math.abs(diff);
-        h.bets[p] -= refund; h.committed[p] -= refund;
-        this.player(p).chips += refund;
-        h.allIn[p] = false;
-        this.log(`${refund} uncalled suppl${refund === 1 ? 'y' : 'ies'} returned to ${this.player(p).name}.`, 'system');
-      }
-      h.pot += h.bets[0] + h.bets[1];
-      h.bets = [0, 0];
-      if (h.round === 1) {
-        h.arenaShown = true;
-        this.log(`Arena revealed: ${h.arena === 'Calm' ? 'Calm — no bonus' : `${h.arena} — ${h.arena} monsters +${this.cfg.arenaBonus}`}.`, 'reveal');
-        if (h.allIn[0] || h.allIn[1]) return this.showdown();
-        return this.startRound(2);
+    endAuction() {
+      const r = this.s.r;
+      if (r.auction === 1) {
+        this.flip(this.cfg.boardCards[1]);
+        return this.startAuction(2);
       }
       this.showdown();
     }
 
-    showdown() {
-      const h = this.s.hand;
-      const d = h.fighter.map((u) => this.def(u));
-      const st = [0, 1].map((p) => strength(d[p], d[1 - p], h.arena, this.cfg));
-      this.log(`Showdown! ${d[0].name} (${st[0].total}) vs ${d[1].name} (${st[1].total}).`, 'reveal');
-      const winner = st[0].total > st[1].total ? 0 : st[1].total > st[0].total ? 1 : null;
-      this.finishHand(winner, st);
+    // ----------------------------------------------------------- outcomes
+    uncontested(p) {
+      const s = this.s, r = s.r;
+      const pl = this.player(p);
+      pl.mana += r.pot;
+      pl.gems.push(r.gem);
+      r.result = { kind: 'uncontested', winner: p, pot: r.pot };
+      const msg = `${pl.name} claim${this.v(p, '', 's')} the ${r.gem.suit} ${r.gem.value} and ${r.pot} mana unopposed${r.creature[p] ? ' — creature never revealed' : ''}.`;
+      this.log(msg, 'win');
+      this.endRound(msg);
     }
 
-    finishHand(winner, st) {
-      const s = this.s, h = s.hand;
-      h.pot += h.bets[0] + h.bets[1];
-      h.bets = [0, 0];
-      let killed = null;
-      const slay = (q, uid) => {
-        const pl = this.player(q);
-        pl.army = pl.army.filter((u) => u !== uid);
-        pl.fallen.push(uid);
-        this.mon(uid).alive = false;
-      };
-      let bothKilled = false;
-      if (winner == null) {
-        const half = Math.floor(h.pot / 2);
-        this.player(0).chips += half; this.player(1).chips += half;
-        this.player(1 - h.dealer).chips += h.pot - half * 2;
-        // A tie at showdown is a mutual kill: both fighters fall.
-        slay(0, h.fighter[0]); slay(1, h.fighter[1]);
-        bothKilled = true;
-        this.log(`A tie! The pot of ${h.pot} is split — and both fighters fall together.`, 'loss');
+    toBank(msg) {
+      const s = this.s, r = s.r;
+      s.bank += r.pot;
+      this.returnGem(r.gem);
+      r.result = { kind: 'bank', pot: r.pot };
+      const full = `${msg} ${r.pot} mana goes to the bank; the gem returns to the pile.`;
+      this.log(full, 'system');
+      this.endRound(full);
+    }
+
+    showdown() {
+      const s = this.s, r = s.r, cfg = this.cfg;
+      const entries = r.playing.map((p) => {
+        const c = this.cr(r.creature[p]);
+        c.revealed = true;
+        return { p, power: c.power, land: c.land, id: c.id };
+      });
+      this.log(`Showdown! ${entries.map((e) => `${this.player(e.p).name}: ${this.crName(e.id)}`).join(' · ')}.`, 'reveal');
+      const res = resolveShowdown(entries, r.board, cfg, this.rng);
+      for (const x of res.res) {
+        this.log(`${this.player(x.p).name} need${this.v(x.p, '', 's')} under ${x.t.target} (exactly ${x.t.target} kills): rolled ${x.rolls.map((y) => `${y.dice.join('+')}=${y.total}`).join(', ')} → ${x.best.toUpperCase()}.`);
+      }
+      // Deaths
+      for (const p of res.dead) {
+        const id = r.creature[p];
+        const c = this.cr(id);
+        c.alive = false;
+        const pl = this.player(p);
+        pl.hand = pl.hand.filter((h) => h !== id);
+        pl.dead.push(id);
+      }
+      let msg;
+      const names = (ps) => ps.map((p) => this.player(p).name).join(' and ');
+      if (res.kind === 'mutual') {
+        s.bank += r.pot;
+        this.returnGem(r.gem);
+        msg = `${names(res.killers)} strike true at once — every creature in the showdown is slain. ${r.pot} mana goes to the bank.`;
+      } else if (res.kind === 'miss') {
+        s.bank += r.pot;
+        this.returnGem(r.gem);
+        msg = `Every attack misses. ${r.pot} mana goes to the bank; the gem returns to the pile.`;
       } else {
-        this.player(winner).chips += h.pot;
-        this.log(`${this.player(winner).name} win${this.v(winner, '', 's')} the pot of ${h.pot}.`, 'win');
-        if (st) {
-          const loser = 1 - winner;
-          killed = h.fighter[loser];
-          slay(loser, killed);
-          if (this.cfg.bounty) {
-            const lp = this.player(loser);
-            const b = Math.min(lp.chips, this.def(killed).power);
-            lp.chips -= b;
-            this.player(winner).chips += b;
-            h.bounty = b;
-            if (b) this.log(`Bounty: ${this.player(winner).name} collect${this.v(winner, '', 's')} ${b} from ${this.player(loser).name}.`, 'win');
-          }
-          this.log(`${this.v(loser, 'Your', "Rival's")} ${this.name(killed)} is slain.`, 'loss');
+        const share = Math.floor(r.pot / res.shares.length);
+        const rem = r.pot - share * res.shares.length;
+        for (const p of res.shares) this.player(p).mana += share;
+        s.bank += rem;
+        if (res.gemTo != null) this.player(res.gemTo).gems.push(r.gem);
+        else this.returnGem(r.gem);
+        if (res.kind === 'kill') {
+          const k = res.killers[0];
+          msg = `${this.player(k).name} roll${this.v(k, '', 's')} the exact number! ${res.dead.length ? `${names(res.dead)} lose${res.dead.length === 1 && res.dead[0] !== 0 ? 's' : ''} their creature${res.dead.length > 1 ? 's' : ''}. ` : ''}${this.player(k).name} take${this.v(k, '', 's')} ${r.pot} mana and the ${r.gem.suit} ${r.gem.value}.`;
+        } else {
+          msg = `${res.shares.length === 1 ? `${names(res.shares)} ${this.v(res.shares[0], 'are', 'is')} the only one to hit and take${this.v(res.shares[0], '', 's')} ${share} mana` : `${names(res.shares)} hit: ${share} mana each`}${rem ? ` (${rem} to the bank)` : ''}. ${res.gemTo != null ? (res.shares.length === 1 ? `${this.v(res.gemTo, 'You', 'They')} also take the ${r.gem.suit} ${r.gem.value}.` : `${this.player(res.gemTo).name} land${this.v(res.gemTo, '', 's')} the highest strike and take${this.v(res.gemTo, '', 's')} the ${r.gem.suit} ${r.gem.value}.`) : 'The top strikes tie — the gem returns to the pile.'}`;
         }
       }
-      h.result = { winner, st, killed, bothKilled, bounty: h.bounty || 0, pot: h.pot, folded: h.folded };
-      s.history.push({ hand: h.no, winner, killed: bothKilled ? 'both fighters' : killed && this.name(killed), loser: killed ? 1 - winner : null, folded: h.folded, pot: h.pot });
-      s.arenaDiscard.push(h.arena);
-      s.phase = 'handEnd';
-      this.checkOut();
+      r.result = { kind: res.kind, showdown: res, pot: r.pot };
+      this.log(msg, res.kind === 'miss' || res.kind === 'mutual' ? 'system' : 'win');
+      this.endRound(msg);
     }
 
-    checkOut() {
+    endRound(msg) {
+      const s = this.s, r = s.r;
+      r.outcome = msg;
+      s.deck.discard.push(...r.board);
+      s.history.push({ round: r.no, gem: `${r.gem.suit} ${r.gem.value}`, kind: r.result.kind, winner: r.result.winner ?? (r.result.showdown ? r.result.showdown.gemTo : null) });
+      s.phase = 'roundEnd';
+      this.checkEnd();
+    }
+
+    checkEnd() {
       const s = this.s;
-      const out = [0, 1].map((p) => this.player(p).chips <= 0 || this.player(p).army.length === 0);
-      if (!out[0] && !out[1]) return false;
-      const why = (p) => {
-        const noArmy = this.player(p).army.length === 0;
-        if (p === 0 && this.player(0).name === 'You') return noArmy ? 'You have no monsters left.' : 'You are blinded out — no supplies left.';
-        return noArmy ? `${this.player(p).name} has no monsters left.` : `${this.player(p).name} is blinded out — no supplies left.`;
-      };
-      if (out[0] && out[1]) { s.winner = 'draw'; s.endReason = 'Both keepers are out at once. A draw.'; }
-      else { const l = out[0] ? 0 : 1; s.winner = 1 - l; s.endReason = why(l); }
+      const champ = s.players.find((pl) => !pl.out && gemPoints(pl.gems, this.cfg).done);
+      if (champ) {
+        s.winner = champ.id;
+        s.endReason = `${champ.name} ${this.v(champ.id, 'hold', 'holds')} ${this.cfg.gemGoal} points of every gem and ${this.v(champ.id, 'unlock', 'unlocks')} the cypher!`;
+        s.phase = 'gameOver';
+        this.log(s.endReason, 'header');
+        return true;
+      }
+      const live = this.live().filter((p) => this.player(p).mana >= this.cfg.ante && this.player(p).hand.length);
+      if (s.phase !== 'roundEnd' && live.length <= 1) {
+        if (live.length === 1) { s.winner = live[0]; s.endReason = `${this.player(live[0]).name} ${this.v(live[0], 'are', 'is')} the last kingdom standing.`; }
+        else { s.winner = 'none'; s.endReason = 'No kingdom survives the darkness.'; }
+        s.phase = 'gameOver';
+        this.log(s.endReason, 'header');
+        return true;
+      }
+      if (s.round >= this.cfg.maxRounds && s.phase === 'roundEnd') return this.finish('The long night ends.');
+      return false;
+    }
+
+    finish(reason) {
+      const s = this.s;
+      const ranked = this.live().sort((a, b) => this.points(b).progress - this.points(a).progress || this.player(b).mana - this.player(a).mana);
+      s.winner = ranked.length ? ranked[0] : 'none';
+      s.endReason = `${reason} ${ranked.length ? `${this.player(ranked[0]).name} ${this.v(ranked[0], 'are', 'is')} closest to the cypher.` : ''}`;
       s.phase = 'gameOver';
-      this.log(`Game over. ${s.endReason}`, 'header');
+      this.log(s.endReason, 'header');
       return true;
     }
 
-    advance() { if (this.s.phase === 'handEnd') this.nextHand(); }
+    advance() {
+      if (this.s.phase === 'roundEnd') { this.startRound(); if (this.autoAI) this.fillAI(); }
+    }
 
-    // Everything player p may know. Teams are public; dealt cards are not.
+    // ---------------------------------------------------------------- views
+    // Everything player p may know: own creatures; others' alive powers
+    // (all kingdoms start with 0–12 and every death is revealed) and any
+    // lands seen at a showdown. Never another player's active creature.
     viewFor(p) {
-      const s = this.s, h = s.hand, o = 1 - p;
-      const defs = (q) => this.player(q).army.map((u) => this.mon(u).defId);
+      const s = this.s, r = s.r, cfg = this.cfg;
+      const me = this.player(p);
+      const others = s.players.filter((pl) => pl.id !== p).map((pl) => ({
+        id: pl.id, mana: pl.mana, out: pl.out,
+        points: gemPoints(pl.gems, cfg).pts,
+        alive: pl.hand.map((id) => {
+          const c = this.cr(id);
+          return { power: c.power, land: c.revealed ? c.land : null };
+        }),
+        playing: r ? r.playing.includes(pl.id) : false,
+        put: r ? r.put[pl.id] || 0 : 0,
+        last: r ? r.last[pl.id] || '' : '',
+      }));
       return {
-        me: p, cfg: this.cfg, phase: s.phase, handNo: s.handNo,
-        myChips: this.player(p).chips, oppChips: this.player(o).chips,
-        myArmy: defs(p), oppArmy: defs(o),
-        dealt: h ? h.dealt[p].map((u) => ({ uid: u, defId: this.mon(u).defId })) : [],
-        fighter: h && h.fighter[p] ? this.mon(h.fighter[p]).defId : null,
-        arena: h && h.arenaShown ? h.arena : null,
-        pot: h ? h.pot + h.bets[0] + h.bets[1] : 0,
-        options: s.phase === 'bet' && h.toAct === p ? this.options(p) : null,
-        round: h ? h.round : 0, bb: h ? h.bb : 0,
-        oppLast: h ? h.lastAction[o] : '',
-        myCommitted: h ? h.committed[p] : 0, oppCommitted: h ? h.committed[o] : 0,
-        raises: h ? h.raises : 0,
-        dealtCount: this.cfg.dealtPerHand,
+        me: p, cfg, phase: s.phase, round: s.round, n: s.n,
+        mana: me.mana, points: gemPoints(me.gems, cfg).pts,
+        hand: me.hand.map((id) => ({ id, power: this.cr(id).power, land: this.cr(id).land, revealed: this.cr(id).revealed })),
+        creature: r && r.creature[p] ? { ...this.cr(r.creature[p]) } : null,
+        gem: r ? { suit: r.gem.suit, value: r.gemShown ? r.gem.value : null } : null,
+        board: r ? r.board.slice() : [],
+        cardsToCome: r ? (r.auction === 0 ? cfg.boardCards[0] + cfg.boardCards[1] : r.auction === 1 ? cfg.boardCards[1] : 0) : 0,
+        pot: r ? r.pot : 0, bank: s.bank,
+        auction: r ? r.auction : 0, wager: r ? r.wager : 0, myPut: r ? r.put[p] || 0 : 0,
+        options: s.phase === 'auction' && r.toAct === p ? this.options(p) : null,
+        playing: r ? r.playing.slice() : [],
+        others,
+        deckMix: this.deckMix(),
       };
     }
-  }
 
-  // Chance that `def` beats a fighter the opponent picks from `oppArmy`
-  // (public team), averaging over random deals and unknown Arena cards.
-  // Ties count half. Uses only public information.
-  function winChance(def, oppArmy, arena, cfg, oppPick) {
-    const arenas = arena ? [arena] : ARENA_DECK;
-    const n = oppArmy.length;
-    if (!n) return 1;
-    const k = Math.min(cfg.dealtPerHand, n);
-    const pairs = [];
-    if (k === 1) oppArmy.forEach((d) => pairs.push([d]));
-    else for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) pairs.push([oppArmy[i], oppArmy[j]]);
-    let total = 0;
-    for (const pair of pairs) {
-      const foes = oppPick ? oppPick(pair) : pair.map((d) => ({ d, w: 1 / pair.length }));
-      for (const { d, w } of foes) {
-        const foe = MONSTERS[d];
-        for (const a of arenas) {
-          const me = strength(def, foe, a, cfg).total;
-          const them = strength(foe, def, a, cfg).total;
-          total += (w * (me > them ? 1 : me === them ? 0.5 : 0)) / arenas.length;
-        }
-      }
+    // Composition of the battlefield deck as a whole (public knowledge).
+    deckMix() {
+      const cfg = this.cfg;
+      const cards = [];
+      for (const land of LAND_NAMES) for (let c = 0; c < cfg.terrainCopies; c++) cards.push({ kind: 'land', land });
+      for (const rk of RANKS) for (let c = 0; c < cfg.numberCopies; c++) cards.push({ kind: 'number', n: rk.power });
+      return cards;
     }
-    return total / pairs.length;
   }
 
-  const ENGINE = { Game, strength, winChance, mulberry32, shuffle };
+  function cardText(c) { return c.kind === 'land' ? `${c.land} land` : `number ${c.n}`; }
+
+  const ENGINE = { Game, target, chances, resolveShowdown, gemPoints, cardText, mulberry32, shuffle, diceDist, LAND_NAMES, GEM_NAMES };
   Object.assign(OAK, ENGINE);
   if (typeof module !== 'undefined') module.exports = ENGINE;
 })(typeof window !== 'undefined' ? window : globalThis);

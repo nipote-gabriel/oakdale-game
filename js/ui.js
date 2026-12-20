@@ -1,289 +1,305 @@
 /*
- * Oakdale Bestiary: Hold'em. Interface.
- * Draws the engine state; turns clicks into engine actions; paces the
- * rival's moves so you can follow them.
+ * Cypher of Kingdoms — interface.
  */
 (function () {
   const OAK = window.OAK;
-  const { MONSTERS, TYPES, ART, CARD_BACK, CONFIG } = OAK;
+  const { LANDS, GEMS, RANKS, ART, CARD_BACK, CONFIG } = OAK;
   const $ = (s) => document.querySelector(s);
   const app = $('#app');
   const modal = $('#modal');
-  const YOU = 0, RIVAL = 1;
+  const YOU = 0;
 
   let game = null;
-  const ui = { screen: 'title', personality: 'random', army: [], picked: null, busy: false, rules: false, peek: false, restartAt: 0 };
+  const ui = { screen: 'title', players: 4, picked: null, busy: false, rules: false, peek: false, restartAt: 0, rolled: 0 };
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const pct = (p) => Math.round(p * 100) + '%';
+  function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600); }
 
-  function toast(msg) {
-    const t = $('#toast');
-    t.textContent = msg;
-    t.classList.add('show');
-    clearTimeout(toast.t);
-    toast.t = setTimeout(() => t.classList.remove('show'), 2600);
-  }
-
-  // ----------------------------------------------------------- pieces
-  const TYPE_GLYPH = {
-    Fire: '<path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z"/>',
-    Grove: '<path d="M5 19C5 9 11 4 20 4c0 9-5 15-15 15z"/><path d="M5 19 14 10" fill="none" stroke="#fff" stroke-width="1.4"/>',
-    Stone: '<path d="M3 18 7 8l6-4 6 5 2 9z"/>',
+  // ------------------------------------------------------------- icons
+  const LAND_PATH = {
+    Forest: '<path d="M12 2 5 13h4l-3 5h12l-3-5h4z"/><rect x="11" y="18" width="2" height="4"/>',
+    Swamp: '<path d="M2 18c3-2 5 2 8 0s5 2 8 0 3 0 4 0v3H2z"/><path d="M7 16V6M12 15V3M17 16V7" stroke="currentColor" stroke-width="2" fill="none"/>',
+    Desert: '<circle cx="16" cy="7" r="4"/><path d="M1 20c5-6 9-6 13-2 3-3 6-3 9 0v3H1z"/>',
+    Mountain: '<path d="M1 21 9 6l4 7 3-4 7 12z"/>',
   };
-  const typeIcon = (t) => `<svg viewBox="0 0 24 24" class="ti" style="fill:${TYPES[t].color}" aria-hidden="true">${TYPE_GLYPH[t]}</svg>`;
-  const typeTag = (t) => `<span class="tt" style="--c:${TYPES[t].color}">${typeIcon(t)}${t}</span>`;
-  const weakTo = (t) => Object.keys(TYPES).find((k) => TYPES[k].beats === t);
+  const landIcon = (l) => `<svg viewBox="0 0 24 24" class="ico" style="fill:${LANDS[l].color};color:${LANDS[l].color}" aria-hidden="true">${LAND_PATH[l]}</svg>`;
+  const landTag = (l) => `<span class="tag" style="--c:${LANDS[l].color}">${landIcon(l)}${l}</span>`;
+  const gemIcon = (g, big) => `<svg viewBox="0 0 24 24" class="ico ${big ? 'big' : ''}" aria-hidden="true"><path d="M6 3h12l4 6-10 13L2 9z" fill="${GEMS[g].color}" stroke="#0006" stroke-width="1"/><path d="M2 9h20M8 3l4 6 4-6M12 9v13" stroke="#fff8" stroke-width=".8" fill="none"/></svg>`;
 
-  function card(defId, o = {}) {
-    const d = MONSTERS[defId];
-    const attrs = o.act ? `data-act="${o.act}" data-id="${esc(o.id || defId)}" tabindex="0" role="button"` : '';
-    return `<div class="card ${o.cls || ''}" ${attrs} style="--c:${TYPES[d.type].color}">
-      <div class="c-top"><span class="c-name">${esc(d.name)}</span><span class="c-pow" title="Power">${d.power}</span></div>
-      <div class="c-art">${ART[d.id] || ''}</div>
-      <div class="c-type">${typeTag(d.type)}</div>
-      ${o.small ? '' : `<div class="c-rel">beats <b>${TYPES[d.type].beats}</b> · weak to <b>${weakTo(d.type)}</b></div>`}
+  // ------------------------------------------------------------- cards
+  function creatureCard(c, o = {}) {
+    const rk = RANKS[c.power];
+    const attrs = o.act ? `data-act="${o.act}" data-id="${esc(c.id)}" role="button" tabindex="0"` : '';
+    return `<div class="card ${o.cls || ''}" ${attrs} style="--c:${LANDS[c.land].color}" title="${esc(`${c.land} ${rk.name}, power ${c.power}. Opposite land: ${LANDS[c.land].opposite}.`)}">
+      <div class="c-top"><span class="c-pow">${c.power}</span><span class="c-name">${esc(rk.name)}</span></div>
+      <div class="c-art">${ART[rk.art](LANDS[c.land].color)}</div>
+      <div class="c-land">${landTag(c.land)}</div>
       ${o.note ? `<div class="c-note">${o.note}</div>` : ''}
     </div>`;
   }
-  const back = (o = {}) => `<div class="card back ${o.cls || ''}">${CARD_BACK}${o.note ? `<div class="c-note on-back">${o.note}</div>` : ''}</div>`;
+  const backCard = (o = {}) => `<div class="card back ${o.cls || ''}">${CARD_BACK}${o.note ? `<div class="c-note on-back">${o.note}</div>` : ''}</div>`;
 
-  const triangle = () => `<div class="tri" aria-label="Fire beats Grove, Grove beats Stone, Stone beats Fire">
-      ${typeTag('Fire')}<span class="arr">beats</span>${typeTag('Grove')}<span class="arr">beats</span>${typeTag('Stone')}<span class="arr">beats</span>${typeTag('Fire')}
-      <span class="tri-note">+${CONFIG.typeAdvantage} to the winner of the matchup</span></div>`;
+  function boardCard(c) {
+    if (!c) return '<div class="bcard hidden"><span>?</span></div>';
+    if (c.kind === 'land') return `<div class="bcard land" style="--c:${LANDS[c.land].color}">${landIcon(c.land)}<b>${c.land}</b><small>land</small></div>`;
+    return `<div class="bcard num"><b class="n">${c.n}</b><small>number</small></div>`;
+  }
 
-  // Win chance for one of your monsters against the rival's public team.
-  const odds = (defId) => OAK.winChance(MONSTERS[defId], game.viewFor(YOU).oppArmy, game.s.hand.arenaShown ? game.s.hand.arena : null, CONFIG, OAK.AI.oppPick);
+  function gemCard(r) {
+    const g = r.gem;
+    return `<div class="gem ${r.gemShown ? '' : 'face-down'}" style="--c:${GEMS[g.suit].color}">
+      ${gemIcon(g.suit, true)}<b>${g.suit}</b>${r.gemShown ? `<span class="gv">${g.value}</span><small>point${g.value > 1 ? 's' : ''}</small>` : '<small>value hidden</small>'}</div>`;
+  }
 
-  // ========================================================== screens
+  function gemBars(p) {
+    const pts = game.points(p).pts;
+    return `<div class="gembars">${Object.keys(GEMS).map((g) => {
+      const v = Math.min(CONFIG.gemGoal, pts[g]);
+      return `<span class="gb" title="${g}: ${pts[g]} of ${CONFIG.gemGoal}">${gemIcon(g)}<span class="bar"><span style="width:${(v / CONFIG.gemGoal) * 100}%;background:${GEMS[g].color}"></span></span><small>${pts[g]}</small></span>`;
+    }).join('')}</div>`;
+  }
+
+  // Your chances for creature c on the current battlefield.
+  function odds(c) {
+    const board = game.s.r ? game.s.r.board : [];
+    const t = OAK.target(c.power, c.land, board, CONFIG);
+    return { t, ch: OAK.chances(t.target, t.rolls, CONFIG) };
+  }
+  const oddsLine = (c) => { const { t, ch } = odds(c); return `under ${t.target}${t.rolls > 1 ? ` · ${t.rolls} rolls` : ''}<br>hit ${pct(ch.hit)} · kill ${pct(ch.kill)}`; };
+
+  const PIPS = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[28, 28], [50, 50], [72, 72]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]], 6: [[28, 25], [72, 25], [28, 50], [72, 50], [28, 75], [72, 75]] };
+  const die = (n) => `<svg viewBox="0 0 100 100" class="die"><rect x="5" y="5" width="90" height="90" rx="16"/>${PIPS[n].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9"/>`).join('')}</svg>`;
+
+  // ============================================================ screens
   function render() {
     if (ui.screen === 'title') app.innerHTML = title();
-    else if (ui.screen === 'build') app.innerHTML = header() + builder();
     else app.innerHTML = header() + board();
-    modal.innerHTML = ui.rules ? rulesModal() : game && game.s.phase === 'gameOver' && !ui.hideOver ? overModal() : '';
+    modal.innerHTML = ui.rules ? rules() : game && game.s.phase === 'gameOver' && !ui.hideOver ? over() : '';
     const log = $('.log ol');
     if (log) log.scrollTop = log.scrollHeight;
   }
 
   function title() {
-    const pers = [['random', 'Random'], ['aggressive', 'Aggressive — bets big'], ['cautious', 'Cautious — protects its monsters'], ['tricky', 'Tricky — loves a bluff']];
-    const show = ['ash_drake', 'wolf_runner', 'stone_sentinel'].map((d) => card(d)).join('');
+    const sample = [{ power: 12, land: 'Swamp' }, { power: 7, land: 'Mountain' }, { power: 9, land: 'Desert' }, { power: 4, land: 'Forest' }].map((c) => creatureCard(c)).join('');
     return `<main class="title">
-      <h1>Oakdale Bestiary</h1>
-      <p class="lede">Monsters you collect. Bets you bluff. Send a fighter face down, raise the stakes, and make your rival fold — or slay their army and bleed them dry.</p>
-      <div class="show">${show}</div>
-      ${triangle()}
-      <fieldset class="pers"><legend>Rival</legend>${pers.map(([v, l]) => `<label><input type="radio" name="pers" value="${v}" ${ui.personality === v ? 'checked' : ''}> ${l}</label>`).join('')}</fieldset>
-      <div class="btns">
-        <button class="btn primary big" data-act="quick">Quick start</button>
-        <button class="btn big" data-act="build">Choose my army</button>
-        <button class="btn big" data-act="rules">How to play</button>
-      </div>
+      <h1>Cypher of Kingdoms</h1>
+      <p class="lede">Darkness falls across the land. An evil power will end all life unless a creature of the worldly realm gathers the gems that unlock the cypher. Every kingdom wants it — and none trusts the others to wield it.</p>
+      <div class="show">${sample}</div>
+      <p class="goal">Be the first to hold <b>${CONFIG.gemGoal} points of every gem</b>: ${Object.keys(GEMS).map((g) => `${gemIcon(g)} ${g}`).join(' · ')}</p>
+      <fieldset class="seats"><legend>Kingdoms at the table</legend>
+        ${[2, 3, 4].map((n) => `<label><input type="radio" name="players" value="${n}" ${ui.players === n ? 'checked' : ''}> ${n} (you + ${n - 1})</label>`).join('')}
+      </fieldset>
+      <div class="btns"><button class="btn primary big" data-act="new">Begin</button><button class="btn big" data-act="rules">How to play</button></div>
     </main>`;
   }
 
   function header() {
-    let mid = '';
-    if (game && game.s.hand) {
-      const b = game.blinds();
-      mid = `<span class="hd-info">Hand <b>${game.s.handNo}</b> · Blinds <b>${b.sb}/${b.bb}</b>${b.next ? ` · rising to ${b.next[0]}/${b.next[1]} in ${b.nextIn} hand${b.nextIn === 1 ? '' : 's'}` : ' · maximum'}</span>`;
-    }
-    return `<header class="hd"><span class="brand">Oakdale Bestiary</span>${mid}
-      <span class="hd-btns">
-        <button class="btn ghost" data-act="rules">Rules</button>
-        ${game ? `<button class="btn ghost ${ui.peek ? 'on' : ''}" data-act="peek" title="Playtest: show the rival's hidden cards">Peek</button>` : ''}
-        <button class="btn ghost" data-act="restart">Restart</button>
-      </span></header>`;
+    const r = game.s.r;
+    return `<header class="hd"><span class="brand">Cypher of Kingdoms</span>
+      <span class="hd-info">Round <b>${game.s.round}</b> · Bank <b>${game.s.bank}</b> mana</span>
+      <span class="hd-btns"><button class="btn ghost" data-act="rules">Rules</button>
+      <button class="btn ghost ${ui.peek ? 'on' : ''}" data-act="peek" title="Playtest: see rival creatures">Peek</button>
+      <button class="btn ghost" data-act="restart">Restart</button></span></header>`;
   }
 
-  function builder() {
-    const total = ui.army.reduce((s, d) => s + MONSTERS[d].power, 0);
-    const cards = Object.keys(MONSTERS).map((d) => {
-      const on = ui.army.includes(d);
-      const no = !on && (ui.army.length >= CONFIG.armySize || total + MONSTERS[d].power > CONFIG.armyPowerCap);
-      return card(d, { act: 'toggle', cls: `pick ${on ? 'sel' : ''} ${no ? 'dim' : ''}` });
-    }).join('');
-    const ok = ui.army.length === CONFIG.armySize && total <= CONFIG.armyPowerCap;
-    return `<main class="build">
-      <h2>Choose your army</h2>
-      <p>Pick ${CONFIG.armySize} monsters with total Power of ${CONFIG.armyPowerCap} or less. Mix types so you always have an answer. Your rival will see your team — but never which monster you send.</p>
-      <div class="grid">${cards}</div>
-      <div class="buildbar"><span>Monsters <b>${ui.army.length}</b>/${CONFIG.armySize}</span><span class="${total > CONFIG.armyPowerCap ? 'over' : ''}">Power <b>${total}</b>/${CONFIG.armyPowerCap}</span>
-        <button class="btn" data-act="random-army">Random</button>
-        <button class="btn primary" data-act="start" ${ok ? '' : 'disabled'}>Start</button></div>
-    </main>`;
-  }
-
-  // ============================================================ board
   function board() {
-    return `<div class="layout"><main class="table">${rivalZone()}${middle()}${yourZone()}${actions()}</main>${sidebar()}</div>`;
+    return `<div class="layout"><main class="table">${rivals()}${center()}${yourArea()}${actions()}</main><aside class="log"><h3>Chronicle</h3><ol>${game.s.log.map((l) => `<li class="${l.kind}">${esc(l.text)}</li>`).join('')}</ol></aside></div>`;
   }
 
-  function teamRow(p) {
-    const pl = game.player(p);
-    const live = pl.army.map((u) => game.mon(u).defId);
-    const dead = pl.fallen.map((u) => game.mon(u).defId);
-    return `<div class="team">${live.map((d) => card(d, { small: true, cls: 'mini' })).join('')}${dead.map((d) => card(d, { small: true, cls: 'mini dead' })).join('')}</div>`;
+  function showdownEntry(p) {
+    const r = game.s.r;
+    const sd = r.result && r.result.showdown;
+    return sd ? sd.res.find((x) => x.p === p) : null;
   }
 
-  function bubble(p) {
-    const h = game.s.hand;
-    const t = h.lastAction[p];
-    return t ? `<span class="bubble">${esc(t)}</span>` : '';
+  function diceRow(x) {
+    if (!x) return '';
+    const anim = ui.rolled !== game.s.r.no ? 'rolling' : '';
+    return `<div class="dice ${anim}">${x.rolls.map((y) => `<span class="roll ${y.outcome}">${y.dice.map(die).join('')}<b>${y.total}</b></span>`).join('')}
+      <span class="verdict ${x.best}">${x.best === 'kill' ? 'KILL' : x.best === 'hit' ? 'HIT' : 'MISS'}</span><small>needed under ${x.t.target}</small></div>`;
   }
 
-  function chips(n, label) { return `<span class="chips"><span class="coin"></span><b>${n}</b> ${label}</span>`; }
-
-  function rivalZone() {
-    const s = game.s, h = s.hand, pl = game.player(RIVAL);
-    let fighter;
-    const revealed = h.result && h.result.st;
-    if (revealed) fighter = card(game.mon(h.fighter[RIVAL]).defId, { cls: h.result.winner === YOU || h.result.bothKilled ? 'slain' : 'won' });
-    else if (s.phase === 'pick') fighter = h.dealt[RIVAL].map(() => back({ cls: 'small-back' })).join('') + '<span class="hint">choosing…</span>';
-    else if (h.folded === RIVAL) fighter = back({ note: 'folded' });
-    else fighter = ui.peek ? card(game.mon(h.fighter[RIVAL]).defId, { cls: 'peek', note: 'peek' }) : back();
-    return `<section class="zone rival">
-      <div class="zone-h"><h2>${esc(pl.name)} <small>${esc(OAK.AI.PERSONALITIES[pl.personality].label)}</small></h2>${chips(pl.chips, 'supplies')}<span class="meta">${pl.army.length} monsters left</span>${bubble(RIVAL)}</div>
-      <div class="zone-b"><div class="fighter">${fighter}</div>${teamRow(RIVAL)}</div>
-    </section>`;
-  }
-
-  function middle() {
-    const h = game.s.hand;
-    const arena = h.arenaShown
-      ? `<div class="arena ${h.arena === 'Calm' ? '' : 'typed'}" style="--c:${h.arena === 'Calm' ? '#8a7a5e' : TYPES[h.arena].color}"><span class="lbl">Arena</span>${h.arena === 'Calm' ? '<b>Calm</b><span>no bonus</span>' : `${typeIcon(h.arena)}<b>${h.arena}</b><span>${h.arena} monsters +${CONFIG.arenaBonus}</span>`}</div>`
-      : '<div class="arena hidden"><span class="lbl">Arena</span><b>?</b><span>revealed after the first bets</span></div>';
-    const pot = h.pot + h.bets[0] + h.bets[1];
-    let result = '';
-    if (h.result) {
-      const r = h.result;
-      if (r.st) {
-        const line = (p) => {
-          const d = MONSTERS[game.mon(h.fighter[p]).defId];
-          return `<div class="sum ${r.winner === p ? 'win' : ''}"><b>${p === YOU ? 'You' : 'Rival'}: ${esc(d.name)}</b> ${r.st[p].parts.map((x) => `${x.value} <small>${esc(x.label)}</small>`).join(' + ')} = <b class="big">${r.st[p].total}</b></div>`;
-        };
-        const head = r.winner == null ? 'Tie — both fighters fall!' : r.winner === YOU ? 'You win the showdown!' : 'Rival wins the showdown.';
-        result = `<div class="result ${r.winner === YOU ? 'good' : r.winner === RIVAL ? 'bad' : ''}"><h3>${head}</h3>${line(YOU)}${line(RIVAL)}
-          <p>${r.winner == null ? `Pot of ${r.pot} split.` : `${r.winner === YOU ? 'You take' : 'Rival takes'} the pot of ${r.pot}${r.bounty ? ` plus a bounty of ${r.bounty}` : ''}.`}</p></div>`;
-      } else {
-        result = `<div class="result ${r.winner === YOU ? 'good' : 'bad'}"><h3>${r.folded === YOU ? 'You folded.' : 'Rival folded!'}</h3><p>${r.winner === YOU ? 'You take' : 'Rival takes'} the pot of ${r.pot}. Both fighters return to camp unseen.</p></div>`;
+  function rivals() {
+    const s = game.s, r = s.r;
+    return `<section class="rivals">${s.players.filter((p) => p.id !== YOU).map((pl) => {
+      const p = pl.id;
+      let slot = '';
+      if (r && r.creature[p]) {
+        const sd = showdownEntry(p);
+        const c = game.cr(r.creature[p]);
+        if (sd || ui.peek) slot = creatureCard(c, { cls: `small ${sd && r.result.showdown.dead.includes(p) ? 'slain' : ''} ${!sd ? 'peek' : ''}` });
+        else slot = backCard({ cls: 'small', note: r.playing.includes(p) ? '' : 'retreated' });
       }
-    }
-    return `<section class="middle">
-      <div class="pot"><span class="lbl">Pot</span><b>${pot}</b><span>${h.bets[0] || h.bets[1] ? `this round: you ${h.bets[0]} · rival ${h.bets[1]}` : '&nbsp;'}</span></div>
-      ${arena}
-      ${result || `<div class="howto">${triangle()}<p>Total = Power, +${CONFIG.typeAdvantage} if your type beats theirs, +${CONFIG.arenaBonus} if the Arena matches. Higher total wins; the loser dies.</p></div>`}
+      const status = pl.out ? 'Fallen' : r ? (r.playing.includes(p) ? (r.creature[p] || s.phase === 'activate' ? 'In the hunt' : 'Joined') : r.sitting.includes(p) ? 'Sitting out' : r.last[p] === 'retreats' ? 'Retreated' : s.phase === 'optin' || s.phase === 'ante' ? 'Deciding…' : '') : '';
+      const turn = s.phase === 'auction' && r.toAct === p;
+      return `<div class="rival ${pl.out ? 'out' : ''} ${turn ? 'turn' : ''}">
+        <div class="rv-h"><b>${esc(pl.name)}</b><small>${esc(OAK.AI.PERSONALITIES[pl.personality].label)}</small></div>
+        <div class="rv-stats"><span class="mana"><span class="orb"></span>${pl.mana}</span><span>${pl.hand.length}/13 creatures</span></div>
+        ${gemBars(p)}
+        <div class="rv-b">${slot}<div class="rv-s"><span class="status">${status}</span>${r && r.last[p] ? `<span class="bubble">${esc(r.last[p])}</span>` : ''}${r && r.put[p] ? `<small>wagered ${r.put[p]}</small>` : ''}</div></div>
+        ${diceRow(showdownEntry(p))}
+      </div>`;
+    }).join('')}</section>`;
+  }
+
+  function center() {
+    const s = game.s, r = s.r;
+    if (!r) return '';
+    const total = CONFIG.boardCards[0] + CONFIG.boardCards[1];
+    const slots = [];
+    for (let i = 0; i < total; i++) slots.push(boardCard(r.board[i]));
+    let result = '';
+    if (s.phase === 'roundEnd' || s.phase === 'gameOver') result = `<div class="outcome ${r.result && (r.result.showdown ? r.result.showdown.shares.includes(YOU) : r.result.winner === YOU) ? 'good' : ''}">${esc(r.outcome)}</div>`;
+    return `<section class="center">
+      <div class="gemwrap"><span class="lbl">The gem</span>${gemCard(r)}</div>
+      <div class="bf"><span class="lbl">Battlefield</span><div class="bslots">${slots.join('')}</div>
+        <small class="legend">matching land <b>+${CONFIG.landBonus}</b> each · opposite land <b>${CONFIG.oppositePenalty}</b> · number = power: <b>extra roll</b></small></div>
+      <div class="potwrap"><span class="lbl">Pot</span><b class="pot">${r.pot}</b>${r.wager ? `<small>wager ${r.wager}</small>` : ''}</div>
+      ${result}
     </section>`;
   }
 
-  function yourZone() {
-    const s = game.s, h = s.hand, pl = game.player(YOU), ph = s.phase;
-    let fighter;
-    if (ph === 'pick') {
-      fighter = h.dealt[YOU].map((u) => {
-        const d = game.mon(u).defId;
-        return card(d, { act: 'pick', id: u, cls: `pick ${ui.picked === u ? 'sel' : ''}`, note: `wins <b>${pct(odds(d))}</b> vs their team` });
-      }).join('');
-    } else {
-      const d = game.mon(h.fighter[YOU]).defId;
-      const r = h.result;
-      const cls = r && r.st ? (r.winner === RIVAL || r.bothKilled ? 'slain' : 'won') : '';
-      fighter = card(d, { cls, note: r ? '' : `wins <b>${pct(odds(d))}</b> vs their team` });
+  function yourArea() {
+    const s = game.s, r = s.r, pl = game.player(YOU), ph = s.phase;
+    const mine = r && r.creature[YOU] ? game.cr(r.creature[YOU]) : null;
+    let active = '';
+    if (mine) {
+      const sd = showdownEntry(YOU);
+      const { t, ch } = odds(mine);
+      active = `<div class="active">${creatureCard(mine, { cls: sd && r.result.showdown.dead.includes(YOU) ? 'slain' : '' })}
+        <div class="calc"><h3>Your attack</h3>
+          <div class="math">${t.parts.map((x) => `<span>${x.value > 0 && x !== t.parts[0] ? '+' : ''}${x.value} <small>${esc(x.label)}</small></span>`).join(' ')} = <b>${t.target}</b></div>
+          <p>Roll 2 dice${t.rolls > 1 ? ` <b>${t.rolls} times</b> (matching number)` : ''}. Under <b>${t.target}</b> hits · exactly <b>${t.target}</b> kills every other creature in the showdown.</p>
+          ${!sd ? `<div class="chance"><span class="hit">Hit ${pct(ch.hit)}</span><span class="kill">Kill ${pct(ch.kill)}</span><span class="miss">Miss ${pct(ch.miss)}</span></div>${r.board.length < CONFIG.boardCards[0] + CONFIG.boardCards[1] ? '<small>Odds use the cards shown so far.</small>' : ''}` : ''}
+          ${diceRow(sd)}
+        </div></div>`;
     }
-    return `<section class="zone you">
-      <div class="zone-h"><h2>You</h2>${chips(pl.chips, 'supplies')}<span class="meta">${pl.army.length} monsters left</span>${bubble(YOU)}</div>
-      <div class="zone-b"><div class="fighter">${fighter}</div>${teamRow(YOU)}</div>
+    const pickable = ph === 'activate' && r.playing.includes(YOU) && game.actors().includes(YOU);
+    const hand = pl.hand.map((id) => game.cr(id)).sort((a, b) => a.power - b.power).map((c) => {
+      const isActive = r && r.creature[YOU] === c.id;
+      return creatureCard(c, {
+        act: pickable ? 'pick' : null,
+        cls: `mini ${pickable ? 'pickable' : ''} ${ui.picked === c.id ? 'sel' : ''} ${isActive ? 'in-play' : ''}`,
+        note: pickable ? oddsLine(c) : isActive ? 'in battle' : '',
+      });
+    }).join('');
+    const dead = pl.dead.map((id) => creatureCard(game.cr(id), { cls: 'mini dead' })).join('');
+    return `<section class="you">
+      <div class="you-h"><h2>Your kingdom</h2><span class="mana big"><span class="orb"></span>${pl.mana} mana</span>${gemBars(YOU)}${r && r.last[YOU] ? `<span class="bubble">${esc(r.last[YOU])}</span>` : ''}</div>
+      ${active}
+      <div class="lbl">${pickable ? 'Choose a creature to activate — face down' : `Your creatures (${pl.hand.length} of 13 alive)`}</div>
+      <div class="hand">${hand}${dead}</div>
     </section>`;
   }
 
   function actions() {
-    const s = game.s, h = s.hand, ph = s.phase;
+    const s = game.s, r = s.r, ph = s.phase, pl = game.player(YOU);
     let prompt = '', btns = '';
-    if (ui.busy) prompt = '<b>Rival is thinking…</b>';
-    else if (ph === 'pick') {
-      prompt = '<b>You were dealt two monsters.</b> Pick one to send into battle, face down.';
-      const d = ui.picked && game.mon(ui.picked).defId;
-      btns = `<button class="btn primary" data-act="send" ${ui.picked ? '' : 'disabled'}>${d ? `Send ${esc(MONSTERS[d].name)}` : 'Send fighter'}</button>`;
-    } else if (ph === 'bet' && h.toAct === YOU) {
+    if (pl.out && ph !== 'gameOver') {
+      prompt = '<b>Your kingdom has fallen.</b> The others fight on.';
+      btns = ph === 'roundEnd' ? '<button class="btn primary" data-act="next">Next round</button><button class="btn" data-act="skip">Skip to the end</button>' : '';
+    } else if (ui.busy) prompt = '<b>The rival kingdoms deliberate…</b>';
+    else if (ph === 'ante') {
+      prompt = `<b>Round ${s.round}.</b> Everyone paid the ${CONFIG.ante}-mana ante. The next gem is <b>${r.gem.suit}</b> — its value is still hidden.`;
+      btns = '<button class="btn primary" data-act="flip">Reveal the gem</button>';
+    } else if (ph === 'optin' && game.actors().includes(YOU)) {
+      const need = Math.max(0, CONFIG.gemGoal - game.points(YOU).pts[r.gem.suit]);
+      prompt = `<b>${r.gem.suit} ${r.gem.value}.</b> ${need ? `You need ${need} more ${r.gem.suit}.` : `You already have enough ${r.gem.suit} — but you could keep it from a rival.`} Pay ${CONFIG.optIn} mana to join this round?`;
+      btns = `<button class="btn primary" data-act="join" ${pl.mana >= CONFIG.optIn ? '' : 'disabled'}>Join (${CONFIG.optIn} mana)</button><button class="btn" data-act="sit">Sit out</button>`;
+    } else if (ph === 'activate' && game.actors().includes(YOU)) {
+      const c = ui.picked && game.cr(ui.picked);
+      prompt = '<b>Activate a creature face down.</b> Higher power hits more often; rolling its exact power kills. Lands and numbers come next.';
+      btns = `<button class="btn primary" data-act="activate" ${c ? '' : 'disabled'}>${c ? `Activate ${esc(RANKS[c.power].name)} (${c.power})` : 'Activate'}</button>`;
+    } else if (ph === 'auction' && r.toAct === YOU) {
       const o = game.options(YOU);
-      const stage = h.round === 1 ? 'Before the Arena' : 'After the Arena';
-      prompt = `<b>${stage}.</b> ${o.toCall ? `${o.callCost} to call.` : 'No bet to you.'} <span class="sub">Fold to save your monster. Go to showdown and the loser dies.</span>`;
+      prompt = `<b>Auction ${r.auction} of 2.</b> ${o.owe ? `Meet the wager of ${r.wager} (${o.owe} more) to stay in.` : 'No wager to meet.'}${r.auction === 1 ? ' One more battlefield card follows.' : ' Then the showdown.'}`;
       btns = [
-        o.canFold ? '<button class="btn" data-act="bet" data-id="fold">Fold</button>' : '',
+        '<button class="btn" data-act="bet" data-id="fold">Retreat</button>',
         o.canCheck ? '<button class="btn" data-act="bet" data-id="check">Check</button>' : '',
-        o.canCall ? `<button class="btn" data-act="bet" data-id="call">Call ${o.callCost}${game.player(YOU).chips === o.callCost ? ' (all in)' : ''}</button>` : '',
-        o.canRaise ? `<button class="btn primary" data-act="bet" data-id="raise">${o.raiseIsBet ? `Bet ${o.raiseCost}` : `Raise to ${o.raiseTo}`}${game.player(YOU).chips === o.raiseCost ? ' (all in)' : ''}</button>` : '',
+        o.owe ? `<button class="btn" data-act="bet" data-id="call" ${o.canCall ? '' : 'disabled'}>Meet ${o.owe}</button>` : '',
+        o.canRaise ? `<button class="btn primary" data-act="bet" data-id="raise">${o.isBet ? `Bid ${o.raiseCost}` : `Raise to ${o.raiseTo}`}</button>` : '',
       ].join('');
-    } else if (ph === 'handEnd') {
-      prompt = '<b>Hand over.</b>';
-      btns = '<button class="btn primary" data-act="next">Next hand</button>';
+    } else if (ph === 'optin' || ph === 'activate' || ph === 'auction') {
+      prompt = r.playing.includes(YOU) || ph === 'optin' ? '<b>Waiting for the other kingdoms…</b>' : '<b>You are not in this round.</b> Watching…';
+    } else if (ph === 'roundEnd') {
+      prompt = `<b>Round over.</b> ${esc(r.outcome)}`;
+      btns = '<button class="btn primary" data-act="next">Next round</button>';
     } else if (ph === 'gameOver') {
-      prompt = `<b>Game over.</b> ${esc(s.endReason)}`;
+      prompt = `<b>The night ends.</b> ${esc(s.endReason)}`;
       btns = '<button class="btn primary" data-act="new">New game</button>';
     }
     return `<div class="actions"><span class="prompt">${prompt}</span><span class="btns">${btns}</span></div>`;
   }
 
-  function sidebar() {
-    const s = game.s;
-    const items = s.log.map((l) => `<li class="${l.kind}">${esc(l.text)}</li>`).join('');
-    return `<aside class="log"><h3>Battle log</h3><ol>${items}</ol></aside>`;
-  }
-
-  function rulesModal() {
-    const L = CONFIG.blindLevels.map(([a, b]) => `${a}/${b}`).join(' → ');
-    return `<div class="modal-bg" data-act="close"><div class="modal" data-keep>
-      <button class="btn small close" data-act="close">Close</button>
+  function rules() {
+    const opp = Object.entries(LANDS).filter(([l]) => l < LANDS[l].opposite).map(([l, v]) => `${landTag(l)} ↔ ${landTag(v.opposite)}`).join(' &nbsp; ');
+    return `<div class="modal-bg" data-act="close"><div class="modal" data-keep><button class="btn small close" data-act="close">Close</button>
       <h2>How to play</h2>
-      <p><b>Goal:</b> knock your rival out. They are out when they have <b>no supplies</b> (blinded out) or <b>no monsters</b> left.</p>
-      <h3>Monsters</h3>
-      <p>Each monster has a <b>Power</b> (1–6) and a <b>type</b>.</p>${triangle()}
-      <h3>Each hand</h3>
+      <p><b>Goal:</b> be the first kingdom to hold <b>${CONFIG.gemGoal} points in each of the four gems</b> (${Object.keys(GEMS).join(', ')}). A kingdom that can't pay the ante, or has no creatures left, falls.</p>
+      <p>Each kingdom has creatures of <b>power 0–12</b>, each from a random land: ${Object.keys(LANDS).map(landTag).join(' ')}. Everyone starts with ${CONFIG.startingMana} mana.</p>
+      <h3>A round</h3>
       <ol>
-        <li><b>Blinds.</b> One player pays the small blind, the other the big blind. They rise every ${CONFIG.handsPerLevel} hands: ${L}.</li>
-        <li><b>Deal.</b> You get ${CONFIG.dealtPerHand} random monsters from your army. Send one into battle face down.</li>
-        <li><b>Bet.</b> Check, bet, call, raise or fold. Every bet or raise is the size of the big blind (max ${CONFIG.maxRaisesPerRound} per round).</li>
-        <li><b>Arena.</b> An Arena card is turned over. If it matches your fighter's type, +${CONFIG.arenaBonus}. Then a second round of betting.</li>
-        <li><b>Showdown.</b> Total = Power, +${CONFIG.typeAdvantage} if your type beats theirs, +${CONFIG.arenaBonus} for the Arena. Higher total wins the pot. <b>The loser's monster dies</b>${CONFIG.bounty ? ', and its keeper pays the winner a bounty equal to its Power' : ''}. A tie splits the pot and <b>both</b> fighters die.</li>
+        <li><b>Ante ${CONFIG.ante}.</b> The next gem's suit is visible.</li>
+        <li><b>The gem is revealed</b> (value 1–5). Pay ${CONFIG.optIn} more to join, or sit out. If only one kingdom joins, it takes the gem and pot.</li>
+        <li><b>Activate</b> one of your creatures, face down.</li>
+        <li><b>${CONFIG.boardCards[0]} battlefield cards</b> flip: lands or numbers. <b>Auction:</b> bid, meet the wager, or retreat (wagers ${CONFIG.betUnit[0]} at a time).</li>
+        <li><b>${CONFIG.boardCards[1]} more card</b> flips. <b>Second auction</b> (wagers ${CONFIG.betUnit[1]} at a time). If everyone else retreats, you win without revealing your creature.</li>
+        <li><b>Showdown.</b> Each creature rolls 2 dice. <b>Under its power: hit.</b> <b>Exactly its power: kill</b> — every other creature in the showdown dies.</li>
       </ol>
-      <h3>Folding</h3>
-      <p>Fold and you lose what you've bet, but your monster lives and nobody sees it. A strong bet can win without a fight — that's the bluff.</p>
-      <p class="hint">Both teams are public. What's hidden is which two monsters each keeper was dealt, and which one they sent. The percentage on your cards is your chance to win a showdown against their team, from public information only.</p>
+      <h3>Who gets what</h3>
+      <ul>
+        <li><b>One kill:</b> the killer takes the whole pot and the gem.</li>
+        <li><b>Two or more kills:</b> they all slay each other. Every creature dies; the pot goes to the bank.</li>
+        <li><b>Hits:</b> hitters split the pot. The highest hitting roll takes the gem (a tie sends it back to the pile).</li>
+        <li><b>All miss:</b> the pot goes to the bank.</li>
+        <li>The bank pours into the next round's pot.</li>
+      </ul>
+      <h3>The battlefield</h3>
+      <ul>
+        <li>Each land card matching your creature's land: <b>+${CONFIG.landBonus}</b> to its power.</li>
+        <li>If its opposite land is on the field: <b>${CONFIG.oppositePenalty}</b>. Opposites: ${opp}.</li>
+        <li>Each number card equal to its power: <b>one extra roll</b>. A kill on any roll counts; otherwise your best hit counts.</li>
+      </ul>
+      <p class="hint">Higher power hits more often, but the exact number is likeliest around 7. A 12 almost never misses — and almost never kills.</p>
     </div></div>`;
   }
 
-  function overModal() {
-    const s = game.s, w = s.winner;
-    const t = w === 'draw' ? 'A draw' : w === YOU ? 'Victory!' : 'Defeat';
-    return `<div class="modal-bg"><div class="modal small">
-      <h2 class="over">${t}</h2><p>${esc(s.endReason)}</p>
-      <p>Hands played: ${s.handNo}. Monsters slain — by you: ${game.player(RIVAL).fallen.length}, by the rival: ${game.player(YOU).fallen.length}.</p>
-      <div class="btns"><button class="btn primary" data-act="new">New game</button><button class="btn" data-act="view">See the board</button></div></div></div>`;
+  function over() {
+    const s = game.s;
+    const won = s.winner === YOU;
+    return `<div class="modal-bg"><div class="modal small"><h2 class="big">${won ? 'The cypher is yours' : s.winner === 'none' ? 'Darkness wins' : 'Another kingdom prevails'}</h2>
+      <p>${esc(s.endReason)}</p><p>Rounds played: ${s.round}.</p>
+      <div class="btns"><button class="btn primary" data-act="new">New game</button><button class="btn" data-act="view">See the table</button></div></div></div>`;
   }
 
-  // ============================================================ flow
-  function newGame(army) {
-    game = new OAK.Game({ personality: ui.personality });
-    ui.picked = null; ui.hideOver = false; ui.peek = false;
-    game.start(army);
-    ui.screen = 'game';
+  // ============================================================== flow
+  function newGame() {
+    game = new OAK.Game({ players: ui.players, autoAI: false });
+    ui.screen = 'game'; ui.picked = null; ui.hideOver = false; ui.rolled = 0; ui.peek = false;
+    game.start();
     render();
     pump();
   }
 
-  // Let the rival act one move at a time with a short pause.
+  // Run rival moves; pause on each auction move so it can be followed.
   async function pump() {
-    if (ui.busy) return;
-    while (game && game.aiToAct() && game.s.phase === 'bet') {
-      ui.busy = true;
-      render();
-      await sleep(CONFIG.aiDelayMs);
+    if (ui.busy || !game) return;
+    ui.busy = true;
+    const humanOut = () => game.player(YOU).out && game.s.phase === 'ante';
+    while (game && (game.aiToAct() || humanOut())) {
+      if (game.s.phase === 'auction') { render(); await sleep(CONFIG.aiDelayMs); }
       if (!game) break;
       game.fillAI(true);
     }
     ui.busy = false;
     render();
+    if (game && game.s.r && game.s.r.result && game.s.r.result.showdown && ui.rolled !== game.s.r.no) {
+      await sleep(900);
+      ui.rolled = game.s.r.no;
+      render();
+    }
   }
 
   function doAct(fn) {
@@ -292,37 +308,29 @@
     pump();
   }
 
-  function onAct(act, id, ev) {
+  function onAct(act, id) {
     switch (act) {
-      case 'quick': return newGame(OAK.AI.buildArmy('tricky', CONFIG, Math.random));
-      case 'build': ui.screen = 'build'; ui.army = []; return render();
+      case 'new': return newGame();
       case 'rules': ui.rules = true; return render();
       case 'close': ui.rules = false; return render();
       case 'peek': ui.peek = !ui.peek; return render();
       case 'view': ui.hideOver = true; return render();
-      case 'new': game = null; ui.screen = 'title'; return render();
       case 'restart':
-        if (!game || game.s.phase === 'gameOver' || Date.now() - ui.restartAt < 4000) { game = null; ui.screen = 'title'; return render(); }
+        if (game.s.phase === 'gameOver' || Date.now() - ui.restartAt < 4000) { game = null; ui.screen = 'title'; return render(); }
         ui.restartAt = Date.now();
         return toast('Press Restart again to abandon this game.');
-      case 'toggle': {
-        const total = ui.army.reduce((s, d) => s + MONSTERS[d].power, 0);
-        if (ui.army.includes(id)) ui.army = ui.army.filter((d) => d !== id);
-        else if (ui.army.length >= CONFIG.armySize) toast(`Your army is full (${CONFIG.armySize}).`);
-        else if (total + MONSTERS[id].power > CONFIG.armyPowerCap) toast(`That goes over ${CONFIG.armyPowerCap} total Power.`);
-        else ui.army.push(id);
-        return render();
-      }
-      case 'random-army': ui.army = OAK.AI.buildArmy(['aggressive', 'cautious', 'tricky'][Math.floor(Math.random() * 3)], CONFIG, Math.random); return render();
-      case 'start': return newGame(ui.army.slice());
+      case 'flip': return doAct(() => game.flipGem());
+      case 'join': return doAct(() => game.submit(YOU, { join: true }));
+      case 'sit': return doAct(() => game.submit(YOU, { join: false }));
       case 'pick': ui.picked = id; return render();
-      case 'send': {
-        const f = ui.picked;
-        ui.picked = null;
-        return doAct(() => game.submit(YOU, { fighter: f }));
-      }
+      case 'activate': { const c = ui.picked; ui.picked = null; return doAct(() => game.submit(YOU, { creature: c })); }
       case 'bet': if (!ui.busy) doAct(() => game.submit(YOU, { action: id })); return;
       case 'next': return doAct(() => game.advance());
+      case 'skip':
+        game.autoAI = true;
+        while (game.s.phase === 'roundEnd') game.advance();
+        ui.rolled = game.s.r ? game.s.r.no : 0;
+        return render();
     }
   }
 
@@ -330,14 +338,14 @@
     const t = ev.target.closest('[data-act]');
     if (!t) return;
     if (t.dataset.act === 'close' && ev.target.closest('[data-keep]') && !ev.target.closest('.close')) return;
-    onAct(t.dataset.act, t.dataset.id, ev);
+    onAct(t.dataset.act, t.dataset.id);
   });
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && ui.rules) { ui.rules = false; render(); }
     if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('.card[data-act]')) { ev.preventDefault(); ev.target.click(); }
   });
-  document.addEventListener('change', (ev) => { if (ev.target.name === 'pers') ui.personality = ev.target.value; });
+  document.addEventListener('change', (ev) => { if (ev.target.name === 'players') ui.players = +ev.target.value; });
 
-  window.oakdale = { get game() { return game; }, ui };
+  window.cypher = { get game() { return game; }, ui };
   render();
 })();

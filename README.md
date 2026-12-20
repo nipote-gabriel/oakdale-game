@@ -1,35 +1,86 @@
-# Oakdale Bestiary: Hold'em
+# Cypher of Kingdoms
 
-Monster collecting meets heads-up poker. Open `index.html` in a browser; there's no build step.
+*Darkness falls across the land. An evil power will end all life unless a creature of the worldly realm gathers the gems that unlock the cypher. Every kingdom is racing for it, because none trusts the others to wield it.*
 
-## Rules in one minute
+A browser card game that mixes monster battles and poker. You play against up to three AI kingdoms. Open `index.html` in a browser; there is no build step.
 
-- **Monsters** have one Power number (1–6) and a type. 🔥 Fire beats 🌿 Grove, Grove beats 🪨 Stone, Stone beats Fire.
-- **Your army:** 6 monsters, total Power ≤ 24. Both armies are public.
-- **Each hand:**
-  1. Blinds are posted. They rise every 4 hands: 1/2 → 2/4 → 3/6 → 5/10 → 8/16 → 12/24.
-  2. You're dealt 2 random monsters from your army and send one, face down.
-  3. Betting: check, bet, call, raise or fold. Every bet is the size of the big blind.
-  4. An Arena card is revealed: a matching type gets +1. Then a second round of betting.
-  5. Showdown: Power, +2 if your type beats theirs, +1 Arena. Higher total wins the pot. **The loser's monster dies** and its keeper pays the winner a bounty equal to its Power. A tie splits the pot and both fighters die.
-- **Folding** saves your monster (and keeps it secret) but loses your bets.
-- **You're out** when you have no supplies (blinded out) or no monsters.
+## Goal
+Be the first kingdom to hold **5 points in each of the four gems**: Emerald, Sapphire, Topaz and Ruby. A kingdom falls if it can't pay the ante or has no creatures left. The last kingdom standing also wins.
 
-Each of your cards shows its chance of winning a showdown against the rival's team, using public information only.
+## Setup
+- Every kingdom gets a full set of creatures of **power 0–12**. Each creature has a random land: **Forest, Swamp, Desert or Mountain**.
+- Opposite lands: **Forest ↔ Desert**, **Swamp ↔ Mountain**.
+- The battlefield deck has **16 land cards** (4 of each land) and **26 number cards** (two each of 0–12).
+- The gem pile has **40 gems**: four suits × values 1–5 × 2 copies.
+- Each kingdom starts with **20 mana**.
 
-## Code
+## A round
+1. **Ante 1 mana.** The next gem's suit is visible.
+2. **The gem is revealed** (1–5 points). Pay **1 more mana to opt in**, or sit out.
+   - If only one kingdom joins, it takes the gem and the pot.
+   - If nobody joins, the pot goes to the bank.
+3. **Activate** one living creature, face down.
+4. **Two battlefield cards** flip. Then the **first auction**:
+   - You can bid, meet the wager, or retreat (fold). Bids go up 1 at a time.
+5. **One more card** flips. Then the **second auction**, where bids go up 2 at a time.
+   - If everyone else retreats, the last kingdom in wins without revealing its creature.
+6. **Showdown.** Each creature rolls 2d6:
+   - **Under its power:** a hit.
+   - **Exactly its power:** a kill. Every other creature in the showdown dies.
+   - **Above its power:** a miss.
 
-| File | Purpose |
-|---|---|
-| `js/config.js` | All numbers: supplies, army size, power cap, blind schedule, bonuses, bounty. |
-| `js/data.js` | Monsters, types, Arena deck. |
-| `js/engine.js` | Seeded state machine for hands and betting. `viewFor(p)` hides the opponent's dealt cards and fighter. |
-| `js/ai.js` | Rival AI: Aggressive, Cautious, Tricky. |
-| `js/ui.js`, `css/style.css`, `js/art.js` | Interface, styles, original ink art. |
+### The battlefield
+- **+2** for each land card that matches the creature's land.
+- **−2** if the creature's opposite land is on the field (applied once).
+- **One extra roll** for each number card equal to the creature's power. A kill on any roll counts; otherwise the best hit counts.
 
+### Spoils
+| Result | Pot | Gem |
+|---|---|---|
+| One kill | killer takes all | killer |
+| Two or more kills | all those creatures die; pot to the bank | back to the pile |
+| Hits only | split among the hitters (remainder to the bank) | the highest hitting roll; a tie sends it back to the pile |
+| All miss | to the bank | back to the pile |
+
+- The bank pours into the next round's pot.
+- Creatures that survive a showdown go back to your hand. Slain creatures are gone for good.
+
+## Interpretations and defaults
+These are the gaps in the original brief, filled with defaults. All of them are adjustable in `js/config.js`.
+- Starting mana is 20. The ante is 1 and opting in costs 1.
+- Auction raises are 1 and then 2 per step, with at most 3 raises per auction.
+- Table cap: a raise is only allowed if every other kingdom still in can afford to match it. This means there are no side pots.
+- The exact-kill number is the creature's modified target, so lands affect it too.
+- When several creatures hit, they split the pot, and the gem goes to the highest single hitting roll.
+- Gem suits are separate from the lands.
+
+## Interface
+- **Peek** (in the header) is for playtesting: it shows the rival creatures.
+- The chronicle on the right logs every move and every die roll.
+
+## AI
+There are three rival personalities: Bold, Wary and Cunning.
+- They only see what a player at the table could see. They never see another player's face-down creature.
+- They use Monte Carlo simulation over the cards still to come and the creatures rivals might be holding.
+- They weigh how much each gem is worth to them, including keeping it from a rival who is close to the cypher.
+
+## Tests
 ```bash
 node tests/rules.test.js
-node tests/simulate.js 900
 ```
 
-The first, more complex version of the game is in the git history (commit "Playable Oakdale Bestiary prototype").
+```bash
+node tests/simulate.js 200
+```
+
+The first command runs the rule tests. The second runs AI-only games and checks that mana is conserved and that no game gets stuck.
+
+## Files
+| File | Contents |
+|---|---|
+| `js/config.js` | tunable numbers |
+| `js/data.js` | lands, gems, creatures |
+| `js/art.js` | SVG creature art |
+| `js/engine.js` | rules and state machine |
+| `js/ai.js` | rival kingdoms |
+| `js/ui.js` | interface |

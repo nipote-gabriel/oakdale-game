@@ -1,32 +1,47 @@
 /*
- * Oakdale Bestiary: Hold'em. Card definitions.
- * A monster is just a Power (1-6) and a Type. Types form a triangle.
+ * Cypher of Kingdoms — card definitions.
  */
 (function (root) {
-  const TYPES = {
-    Fire:  { beats: 'Grove', icon: '🔥', color: '#b4532a' },
-    Grove: { beats: 'Stone', icon: '🌿', color: '#56663a' },
-    Stone: { beats: 'Fire',  icon: '🪨', color: '#6f6a60' },
+  // Creature lands. Each land has an opposite that weakens it.
+  const LANDS = {
+    Forest:   { color: '#3f7a3a', opposite: 'Desert' },
+    Swamp:    { color: '#5d4f86', opposite: 'Mountain' },
+    Desert:   { color: '#c08a24', opposite: 'Forest' },
+    Mountain: { color: '#5f7488', opposite: 'Swamp' },
   };
 
-  const MONSTERS = {
-    ash_drake:      { name: 'Ash Drake',      power: 6, type: 'Fire',  flavor: 'Where it nests, the sand turns to glass.' },
-    ember_phoenix:  { name: 'Ember Phoenix',  power: 5, type: 'Fire',  flavor: 'Kill it if you like. Bring more firewood.' },
-    sand_serpent:   { name: 'Sand Serpent',   power: 3, type: 'Fire',  flavor: 'The dune that moves is not a dune.' },
-    stone_sentinel: { name: 'Stone Sentinel', power: 6, type: 'Stone', flavor: 'Raised to guard a tomb no one remembers.' },
-    ironback:       { name: 'Ironback',       power: 5, type: 'Stone', flavor: 'Hunters break their spears on it.' },
-    hive_soldier:   { name: 'Hive Soldier',   power: 3, type: 'Stone', flavor: 'Mandibles first, questions never.' },
-    wolf_runner:    { name: 'Wolf Runner',    power: 5, type: 'Grove', flavor: 'It smells the supply wagon before the soldiers.' },
-    mire_stalker:   { name: 'Mire Stalker',   power: 4, type: 'Grove', flavor: 'It waits beneath the duckweed for weeks.' },
-    hive_scout:     { name: 'Hive Scout',     power: 2, type: 'Grove', flavor: 'Where one is seen, a hundred are listening.' },
-    moss_wisp:      { name: 'Moss Wisp',      power: 1, type: 'Grove', flavor: 'Follow its light and walk in circles till dawn.' },
+  const GEMS = {
+    Emerald:  { color: '#2f9e6b' },
+    Sapphire: { color: '#3a6fd8' },
+    Topaz:    { color: '#e0a526' },
+    Ruby:     { color: '#cf3a4a' },
   };
-  for (const id in MONSTERS) MONSTERS[id].id = id;
 
-  // Arena deck: one card is revealed mid-hand. Calm favors nobody.
-  const ARENA_DECK = ['Fire', 'Fire', 'Grove', 'Grove', 'Stone', 'Stone', 'Calm', 'Calm'];
+  // Power 0–12. Each kingdom holds one of each, with random lands.
+  const RANKS = [
+    { power: 0,  name: 'Wisp',     art: 'moss_wisp' },
+    { power: 1,  name: 'Scout',    art: 'hive_scout' },
+    { power: 2,  name: 'Drone',    art: 'hive_soldier' },
+    { power: 3,  name: 'Serpent',  art: 'sand_serpent' },
+    { power: 4,  name: 'Stalker',  art: 'mire_stalker' },
+    { power: 5,  name: 'Runner',   art: 'wolf_runner' },
+    { power: 6,  name: 'Ironback', art: 'ironback' },
+    { power: 7,  name: 'Sentinel', art: 'stone_sentinel' },
+    { power: 8,  name: 'Phoenix',  art: 'ember_phoenix' },
+    { power: 9,  name: 'Drake',    art: 'ash_drake' },
+    { power: 10, name: 'Wyrm',     art: 'wyrm' },
+    { power: 11, name: 'Colossus', art: 'colossus' },
+    { power: 12, name: 'Ancient',  art: 'ancient' },
+  ];
 
-  const DATA = { TYPES, MONSTERS, ARENA_DECK };
+  const KINGDOMS = [
+    { name: 'You', title: 'your kingdom' },
+    { name: 'Thornwold', title: 'the Thornwold' },
+    { name: 'Duskmire', title: 'Duskmire' },
+    { name: 'Highcrag', title: 'Highcrag' },
+  ];
+
+  const DATA = { LANDS, GEMS, RANKS, KINGDOMS };
   root.OAK = root.OAK || {};
   Object.assign(root.OAK, DATA);
   if (typeof module !== 'undefined') module.exports = DATA;

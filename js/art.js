@@ -1,23 +1,54 @@
 /*
- * Oakdale Bestiary — original ink illustrations (inline SVG, viewBox 120×90).
+ * Cypher of Kingdoms — original ink creature illustrations (inline SVG, 120×90).
  * Each drawing is a hand-written, stylised bestiary sketch: ink line work
  * over a single watercolour wash.
  */
 (function (root) {
   const INK = '#2a1f14';
-  const g = (wash, body) => `
+  // Each drawing is ink line work over a wash in the creature's land colour.
+  const g = (_defaultWash, body) => (wash) => {
+    const id = 'w' + wash.replace('#', '');
+    return `
     <svg viewBox="0 0 120 90" xmlns="http://www.w3.org/2000/svg" class="art" aria-hidden="true">
-      <defs>
-        <radialGradient id="w${wash.replace('#', '')}" cx="50%" cy="55%" r="60%">
-          <stop offset="0" stop-color="${wash}" stop-opacity=".55"/>
-          <stop offset="1" stop-color="${wash}" stop-opacity="0"/>
-        </radialGradient>
-      </defs>
-      <ellipse cx="60" cy="50" rx="58" ry="40" fill="url(#w${wash.replace('#', '')})"/>
+      <defs><radialGradient id="${id}" cx="50%" cy="55%" r="60%">
+        <stop offset="0" stop-color="${wash}" stop-opacity=".6"/><stop offset="1" stop-color="${wash}" stop-opacity="0"/>
+      </radialGradient></defs>
+      <ellipse cx="60" cy="50" rx="58" ry="40" fill="url(#${id})"/>
       <g fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${body}</g>
     </svg>`;
+  };
 
   const ART = {
+    wyrm: g('#5a6b7a', `
+      <path d="M6 80 Q40 70 60 78 T116 74" stroke-width="1"/>
+      <path d="M14 70 Q24 40 44 50 Q60 60 70 40 Q80 20 98 24 Q110 28 106 40 Q100 48 92 42" stroke-width="8" stroke="#c9c2ae"/>
+      <path d="M14 70 Q24 40 44 50 Q60 60 70 40 Q80 20 98 24 Q110 28 106 40 Q100 48 92 42"/>
+      <path d="M98 24 L102 12 L106 24 M90 22 L90 12 L96 22" fill="#c9c2ae"/>
+      <circle cx="100" cy="32" r="1.6" fill="${INK}"/>
+      <path d="M30 52 l3 4 M42 50 l3 4 M56 54 l3 -4 M66 46 l4 -2 M74 34 l4 -1" stroke-width="1"/>
+      <path d="M106 38 l8 2 M106 40 l7 5" stroke="#8f2f1d" stroke-width="1"/>`),
+
+    colossus: g('#7a6a5a', `
+      <path d="M6 84 L114 84" stroke-width="1"/>
+      <path d="M44 22 Q60 12 76 22 L80 36 L40 36 Z" fill="#c4b9a2"/>
+      <circle cx="53" cy="28" r="2" fill="${INK}"/><circle cx="67" cy="28" r="2" fill="${INK}"/>
+      <path d="M36 36 L84 36 L90 64 L30 64 Z" fill="#c4b9a2"/>
+      <path d="M36 38 L18 46 L14 70 L24 72 L28 52" fill="#c4b9a2"/>
+      <path d="M84 38 L102 46 L106 70 L96 72 L92 52" fill="#c4b9a2"/>
+      <path d="M38 64 L36 84 L54 84 L54 64 M66 64 L66 84 L84 84 L82 64" fill="#c4b9a2"/>
+      <path d="M48 44 L72 44 M52 52 L68 52 M60 36 L60 64" stroke-width="1"/>
+      <path d="M8 30 l6 4 M108 28 l-6 5 M10 16 l5 6" stroke-width=".8"/>`),
+
+    ancient: g('#4b3d6b', `
+      <circle cx="60" cy="40" r="30" stroke-dasharray="1 4" stroke-width="1"/>
+      <circle cx="60" cy="40" r="22" stroke-width="1"/>
+      <path d="M60 14 Q74 26 72 42 Q70 58 60 66 Q50 58 48 42 Q46 26 60 14 Z" fill="#d9d0e8"/>
+      <path d="M52 36 Q56 32 58 37 M62 37 Q64 32 68 36" stroke-width="1.4"/>
+      <circle cx="55" cy="39" r="1.6" fill="${INK}"/><circle cx="65" cy="39" r="1.6" fill="${INK}"/>
+      <path d="M60 44 L60 52 M56 56 Q60 58 64 56" stroke-width="1.2"/>
+      <path d="M48 30 L30 14 M72 30 L90 14 M46 46 L22 52 M74 46 L98 52 M54 64 L44 84 M66 64 L76 84"/>
+      <path d="M30 14 l-4 -4 M90 14 l4 -4 M22 52 l-6 0 M98 52 l6 0" stroke-width="2.4"/>`),
+
     mire_stalker: g('#6f8a4a', `
       <path d="M8 80 Q30 74 60 78 T112 76" stroke-width="1"/>
       <path d="M14 80 L16 58 M20 80 L19 62 M102 79 L104 60 M108 78 L106 64" stroke-width="1"/>
@@ -126,38 +157,16 @@
 
   const BACK = `
     <svg viewBox="0 0 120 170" xmlns="http://www.w3.org/2000/svg" class="back-art" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
-      <rect x="0" y="0" width="120" height="170" fill="#4a3424"/>
-      <rect x="7" y="7" width="106" height="156" rx="6" fill="none" stroke="#c9a66b" stroke-width="1.4"/>
-      <rect x="12" y="12" width="96" height="146" rx="4" fill="none" stroke="#c9a66b" stroke-width=".6" stroke-dasharray="2 3"/>
-      <g transform="translate(60 85)" fill="none" stroke="#c9a66b" stroke-width="1.6" stroke-linejoin="round">
-        <path d="M0 -38 Q14 -30 10 -18 Q22 -20 22 -6 Q32 -2 24 10 Q30 22 14 22 Q8 32 0 26 Q-8 32 -14 22 Q-30 22 -24 10 Q-32 -2 -22 -6 Q-22 -20 -10 -18 Q-14 -30 0 -38 Z" fill="#5b4130"/>
-        <path d="M0 -30 L0 34 M0 -10 L12 -16 M0 4 L-14 -2 M0 16 L12 10" stroke-width="1"/>
-        <circle cx="0" cy="44" r="5" fill="#c9a66b" stroke="none"/>
+      <rect width="120" height="170" fill="#1e1a2b"/>
+      <rect x="7" y="7" width="106" height="156" rx="6" fill="none" stroke="#b9a6e0" stroke-width="1.2" opacity=".7"/>
+      <g transform="translate(60 85)" fill="none" stroke="#b9a6e0" stroke-width="1.4" opacity=".85">
+        <circle r="30"/><circle r="22" stroke-dasharray="2 4"/>
+        <path d="M0 -30 L26 15 L-26 15 Z"/><path d="M0 30 L-26 -15 L26 -15 Z"/>
+        <circle r="5" fill="#b9a6e0"/>
       </g>
     </svg>`;
-
-  // Small terrain / condition glyphs for the environment cards.
-  const GLYPH = {
-    Forest: '<path d="M10 34 L20 10 L30 34 Z M20 34 L20 40 M28 36 L36 18 L44 36 Z M36 36 L36 40"/>',
-    Desert: '<path d="M2 36 Q14 24 26 34 T48 32"/><circle cx="34" cy="14" r="6"/>',
-    Plains: '<path d="M2 34 Q24 26 48 34"/><path d="M10 34 l2 -8 M16 32 l1 -9 M30 31 l2 -8 M38 33 l1 -7"/>',
-    Narrow: '<path d="M6 6 L18 20 L18 40 M44 6 L32 20 L32 40"/>',
-    Open: '<path d="M2 38 L48 38"/><path d="M6 30 Q25 4 44 30" stroke-dasharray="3 3"/>',
-    Mixed: '<path d="M4 6 L14 20 L14 40 M46 6 L36 20"/><path d="M24 38 L48 38"/>',
-    Storm: '<path d="M10 20 Q8 10 18 10 Q22 2 32 8 Q42 6 40 18 Z"/><path d="M22 22 L18 30 L24 30 L20 40"/>',
-    Heat: '<circle cx="25" cy="22" r="8"/><path d="M25 6 v4 M25 34 v4 M9 22 h4 M37 22 h4 M14 11 l3 3 M33 30 l3 3 M36 11 l-3 3 M17 30 l-3 3"/>',
-    Calm: '<path d="M6 18 Q16 12 26 18 T46 18 M6 28 Q16 22 26 28 T46 28"/>',
-    Skirmish: '<path d="M10 38 L38 10 M38 38 L10 10"/><path d="M34 6 L42 6 L42 14 M6 34 L6 42 L14 42" />',
-    Hunt: '<path d="M8 40 L40 8"/><path d="M40 8 L30 10 L38 18 Z"/><path d="M8 40 l6 -10 M8 40 l10 -6"/>',
-    Raid: '<path d="M10 20 L40 20 L36 40 L14 40 Z"/><path d="M18 20 Q25 4 32 20"/>',
-    Capture: '<path d="M6 10 L44 10 M10 10 L10 40 M20 10 L20 40 M30 10 L30 40 M40 10 L40 40 M6 40 L44 40"/>',
-    Deathmatch: '<path d="M14 24 Q14 8 25 8 Q36 8 36 24 L32 30 L18 30 Z"/><circle cx="20" cy="20" r="3"/><circle cx="30" cy="20" r="3"/><path d="M20 34 L20 40 M25 34 L25 40 M30 34 L30 40"/>',
-    Reward: '<path d="M12 18 L38 18 L34 40 L16 40 Z"/><path d="M12 18 Q25 8 38 18"/><circle cx="25" cy="29" r="4"/>',
-  };
-  const glyph = (k) => `<svg viewBox="0 0 50 46" class="glyph" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GLYPH[k] || ''}</g></svg>`;
 
   root.OAK = root.OAK || {};
   root.OAK.ART = ART;
   root.OAK.CARD_BACK = BACK;
-  root.OAK.glyph = glyph;
 })(typeof window !== 'undefined' ? window : globalThis);
