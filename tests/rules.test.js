@@ -53,13 +53,24 @@ test('showdown: two exact rolls slay each other; spoils to the bank', () => {
   eq(r.kind, 'mutual'); eq(r.dead, [0, 1]); ok(r.toBank); eq(r.gemTo, null);
 });
 
-test('showdown: the best hitting roll takes the whole pot and the gem; a tie splits the pot, gem returns', () => {
+test('showdown: the closest strike takes the whole pot and the gem; a tie splits the pot, gem returns', () => {
+  // 12 rolls 10 (2 away) vs 10 rolls 6 (4 away)
   let r = E.resolveShowdown([{ p: 0, power: 12, land: 'Forest' }, { p: 1, power: 10, land: 'Swamp' }], [], cfg, faces(5, 5, 3, 3));
   eq(r.kind, 'hit'); eq(r.hitters, [0, 1]); eq(r.shares, [0]); eq(r.gemTo, 0); eq(r.dead, []);
-  r = E.resolveShowdown([{ p: 0, power: 12, land: 'Forest' }, { p: 1, power: 10, land: 'Swamp' }], [], cfg, faces(4, 4, 4, 4));
+  // A 4 rolling 3 (1 away) beats a 12 rolling 10 (2 away)
+  r = E.resolveShowdown([{ p: 0, power: 12, land: 'Forest' }, { p: 1, power: 4, land: 'Swamp' }], [], cfg, faces(5, 5, 1, 2));
+  eq(r.shares, [1]); eq(r.gemTo, 1, 'small creature wins with the closer strike');
+  // 12 rolls 10 and 10 rolls 8: both 2 away
+  r = E.resolveShowdown([{ p: 0, power: 12, land: 'Forest' }, { p: 1, power: 10, land: 'Swamp' }], [], cfg, faces(5, 5, 4, 4));
   eq(r.shares, [0, 1]); eq(r.gemTo, null, 'tie');
   r = E.resolveShowdown([{ p: 0, power: 12, land: 'Forest' }, { p: 1, power: 10, land: 'Swamp' }], [], { ...cfg, splitPot: true }, faces(5, 5, 3, 3));
   eq(r.shares, [0, 1], 'splitPot option');
+});
+
+test('showdown: with extra rolls, the hit closest to the number counts', () => {
+  // 9 with an extra roll: rolls 4 (5 away) then 8 (1 away)
+  const r = E.resolveShowdown([{ p: 0, power: 9, land: 'Forest' }, { p: 1, power: 12, land: 'Swamp' }], [num(9)], cfg, faces(2, 2, 4, 4, 3, 3));
+  eq(r.res[0].gap, 1); eq(r.res[0].bestTotal, 8);
 });
 
 test('Jester: fights as 7 and flips the rolling — everyone must roll over', () => {

@@ -126,7 +126,7 @@
     if (!x) return '';
     const anim = ui.rolled !== game.s.r.no ? 'rolling' : '';
     return `<div class="dice ${anim}">${x.rolls.map((y) => `<span class="roll ${y.outcome}">${y.dice.map(die).join('')}<b>${y.total}</b></span>`).join('')}
-      <span class="verdict ${x.best}">${x.best === 'kill' ? 'KILL' : x.best === 'hit' ? 'HIT' : 'MISS'}</span><small>needed ${game.s.r.result.showdown.flipped ? 'over' : 'under'} ${x.t.target}</small></div>`;
+      <span class="verdict ${x.best}">${x.best === 'kill' ? 'KILL' : x.best === 'hit' ? `HIT <small>${x.gap} away</small>` : 'MISS'}</span><small>needed ${game.s.r.result.showdown.flipped ? 'over' : 'under'} ${x.t.target}</small></div>`;
   }
 
   function rivals() {
@@ -275,7 +275,7 @@
       <ul>
         <li><b>One kill:</b> the killer takes the whole pot and the gem.</li>
         <li><b>Two or more kills:</b> they all slay each other. Every creature dies; the pot goes to the bank.</li>
-        <li><b>Hits:</b> the best hitting roll takes the whole pot and the gem. If the best rolls tie, they split the pot and the gem goes back to the pile.</li>
+        <li><b>Hits:</b> the <b>closest strike</b> wins: the hit that lands nearest its creature's own number takes the whole pot and the gem. A 4 rolling 3 beats a 12 rolling 10. If the closest strikes tie, they split the pot and the gem goes back to the pile.</li>
         <li><b>Lamb slain:</b> its killer dies with it; the pot goes to the bank.</li>
         <li><b>All miss:</b> the pot goes to the bank.</li>
         <li>The bank pours into the next round's pot.</li>

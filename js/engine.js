@@ -82,7 +82,7 @@
    * rolls and best outcome, then who wins what:
    *  - one exact roll (kill): that creature slays all others, takes pot + gem
    *  - two or more kills: everyone dies, spoils go to the bank
-   *  - otherwise hitters split the pot; the highest hitting roll takes the gem
+   *  - otherwise the hit closest to its own number takes the pot and the gem
    *  - nobody hits: spoils go to the bank
    */
   const hasJester = (entries, cfg) => cfg.jester != null && entries.some((e) => e.power === cfg.jester);
@@ -98,8 +98,10 @@
       }
       const kill = rolls.find((r) => r.outcome === 'kill');
       const hits = rolls.filter((r) => r.outcome === 'hit');
-      const best = kill || (hits.length ? hits.reduce((a, b) => (b.total > a.total ? b : a)) : rolls[0]);
-      return { ...e, t, rolls, best: best.outcome, bestTotal: best.total };
+      // The closest hit to the creature's number is its best strike.
+      const gap = (r) => Math.abs(t.target - r.total);
+      const best = kill || (hits.length ? hits.reduce((a, b) => (gap(b) < gap(a) ? b : a)) : rolls[0]);
+      return { ...e, t, rolls, best: best.outcome, bestTotal: best.total, gap: gap(best) };
     });
     const killers = res.filter((r) => r.best === 'kill').map((r) => r.p);
     const hitters = res.filter((r) => r.best === 'hit').map((r) => r.p);
@@ -122,8 +124,9 @@
       }
     } else if (hitters.length) {
       out.kind = 'hit';
-      const top = Math.max(...res.filter((r) => r.best === 'hit').map((r) => r.bestTotal));
-      const atTop = res.filter((r) => r.best === 'hit' && r.bestTotal === top);
+      // The strike closest to its own number wins.
+      const top = Math.min(...res.filter((r) => r.best === 'hit').map((r) => r.gap));
+      const atTop = res.filter((r) => r.best === 'hit' && r.gap === top);
       out.top = atTop.map((r) => r.p);
       out.shares = cfg.splitPot ? hitters : out.top;
       out.gemTo = atTop.length === 1 ? atTop[0].p : null;
@@ -504,8 +507,8 @@
         } else {
           const gemTxt = res.gemTo != null ? ` and the ${r.gem.suit} ${r.gem.value}` : '';
           const hitTxt = `${names(res.hitters)} hit${res.hitters.length === 1 && res.hitters[0] !== 0 ? 's' : ''}.`;
-          if (res.shares.length === 1) msg = `${hitTxt} ${this.player(res.shares[0]).name} land${this.v(res.shares[0], '', 's')} the best strike and take${this.v(res.shares[0], '', 's')} ${share} mana${gemTxt}.`;
-          else msg = `${hitTxt} ${names(res.shares)} ${this.cfg.splitPot ? 'share the pot' : 'tie for the best strike'}: ${share} mana each${rem ? ` (${rem} to the bank)` : ''}. ${res.gemTo != null ? `${this.player(res.gemTo).name} take${this.v(res.gemTo, '', 's')} the ${r.gem.suit} ${r.gem.value}.` : 'The gem returns to the pile.'}`;
+          if (res.shares.length === 1) msg = `${hitTxt} ${this.player(res.shares[0]).name} land${this.v(res.shares[0], '', 's')} the closest strike and take${this.v(res.shares[0], '', 's')} ${share} mana${gemTxt}.`;
+          else msg = `${hitTxt} ${names(res.shares)} ${this.cfg.splitPot ? 'share the pot' : 'tie for the closest strike'}: ${share} mana each${rem ? ` (${rem} to the bank)` : ''}. ${res.gemTo != null ? `${this.player(res.gemTo).name} take${this.v(res.gemTo, '', 's')} the ${r.gem.suit} ${r.gem.value}.` : 'The gem returns to the pile.'}`;
         }
       }
       r.result = { kind: res.kind, showdown: res, pot: r.pot };

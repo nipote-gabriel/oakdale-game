@@ -4,7 +4,7 @@
 (function (root) {
   const CONFIG = {
     players: 4,                 // you + 3 rival kingdoms (2–4)
-    startingMana: 20,
+    startingMana: 40,
     ante: 1,                    // paid by everyone at the start of a round
     optIn: 1,                   // paid to play the round after the gem is revealed
     betUnit: [1, 2],            // wager size in auction 1 and auction 2
@@ -27,7 +27,7 @@
     lamb: 1,                    // this power is the Sacrificial Lamb: its killer dies with it
     wakeCostPerPower: 1,        // mana to reactivate a used creature = power × this
     jesterWakeCost: 7,          // the Jester wakes for the number it fights as (0 would make it free every round)
-    splitPot: false,            // false: the single best hitter takes the pot; true: hitters split it
+    splitPot: false,            // false: the hit closest to its number takes the pot; true: hitters split it
 
     bankFeedsNextPot: true,     // spoils sent to the bank pour into the next pot
     maxRounds: 80,              // safety limit: most gem progress wins
