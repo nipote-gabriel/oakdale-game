@@ -73,9 +73,9 @@
     const board = game.s.r ? game.s.r.board : [];
     const t = OAK.target(c.power, c.land, board, CONFIG);
     const flipped = c.power === CONFIG.jester;
-    return { t, flipped, ch: OAK.chances(t.target, t.rolls, CONFIG, flipped) };
+    return { t, flipped, ch: OAK.chances(t.target, t.rolls, CONFIG, flipped, t.kill) };
   }
-  const oddsLine = (c) => { const { t, ch, flipped } = odds(c); return `${flipped ? 'over' : 'under'} ${t.target}${t.rolls > 1 ? ` · ${t.rolls} rolls` : ''}<br>hit ${pct(ch.hit)} · kill ${pct(ch.kill)}`; };
+  const oddsLine = (c) => { const { t, ch, flipped } = odds(c); return `${flipped ? 'over' : 'under'} ${t.target} · kill ${t.kill}${t.rolls > 1 ? ` · ${t.rolls} rolls` : ''}<br>hit ${pct(ch.hit)} · kill ${pct(ch.kill)}`; };
 
   const PIPS = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[28, 28], [50, 50], [72, 72]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]], 6: [[28, 25], [72, 25], [28, 50], [72, 50], [28, 75], [72, 75]] };
   const die = (n) => `<svg viewBox="0 0 100 100" class="die"><rect x="5" y="5" width="90" height="90" rx="16"/>${PIPS[n].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9"/>`).join('')}</svg>`;
@@ -126,7 +126,7 @@
     if (!x) return '';
     const anim = ui.rolled !== game.s.r.no ? 'rolling' : '';
     return `<div class="dice ${anim}">${x.rolls.map((y) => `<span class="roll ${y.outcome}">${y.dice.map(die).join('')}<b>${y.total}</b></span>`).join('')}
-      <span class="verdict ${x.best}">${x.best === 'kill' ? 'KILL' : x.best === 'hit' ? `HIT <small>${x.gap} away</small>` : 'MISS'}</span><small>needed ${game.s.r.result.showdown.flipped ? 'over' : 'under'} ${x.t.target}</small></div>`;
+      <span class="verdict ${x.best}">${x.best === 'kill' ? 'KILL' : x.best === 'hit' ? `HIT <small>${x.gap} away</small>` : 'MISS'}</span><small>needed ${game.s.r.result.showdown.flipped ? 'over' : 'under'} ${x.t.target} · kill ${x.t.kill}</small></div>`;
   }
 
   function rivals() {
@@ -163,7 +163,7 @@
     return `<section class="center">
       <div class="gemwrap"><span class="lbl">The gem</span>${gemCard(r)}</div>
       <div class="bf"><span class="lbl">Battlefield</span><div class="bslots">${slots.join('')}</div>
-        <small class="legend">matching land <b>+${CONFIG.landBonus}</b> each · opposite land <b>${CONFIG.oppositePenalty}</b> · number = power: <b>extra roll</b></small></div>
+        <small class="legend">matching land <b>+${CONFIG.landBonus}</b> hit range · opposite land <b>${CONFIG.oppositePenalty}</b> · kill number never moves · number = power: <b>extra roll</b></small></div>
       <div class="potwrap"><span class="lbl">Pot</span><b class="pot">${r.pot}</b>${r.wager ? `<small>wager ${r.wager}</small>` : ''}</div>
       ${result}
     </section>`;
@@ -178,8 +178,8 @@
       const { t, ch, flipped } = odds(mine);
       active = `<div class="active">${creatureCard(mine, { cls: sd && r.result.showdown.dead.includes(YOU) ? 'slain' : '' })}
         <div class="calc"><h3>Your attack</h3>
-          <div class="math">${t.parts.map((x) => `<span>${x.value > 0 && x !== t.parts[0] ? '+' : ''}${x.value} <small>${esc(x.label)}</small></span>`).join(' ')} = <b>${t.target}</b></div>
-          <p>Roll 2 dice${t.rolls > 1 ? ` <b>${t.rolls} times</b> (matching number)` : ''}. ${flipped ? 'Over' : 'Under'} <b>${t.target}</b> hits · exactly <b>${t.target}</b> kills every other creature in the showdown.</p>
+          <div class="math">${t.parts.map((x) => `<span>${x.value > 0 && x !== t.parts[0] ? '+' : ''}${x.value} <small>${esc(x.label)}</small></span>`).join(' ')} = <b>${t.target}</b> <small>hit range</small></div>
+          <p>Roll 2 dice${t.rolls > 1 ? ` <b>${t.rolls} times</b> (matching number)` : ''}. ${flipped ? 'Over' : 'Under'} <b>${t.target}</b> hits · exactly <b>${t.kill}</b> (your own number — lands never move it) kills every other creature in the showdown.</p>
           <p class="hint">${flipped ? 'Your Jester flips the rolling: every creature in the showdown must roll <b>over</b> its number.' : mine.power === CONFIG.lamb ? 'Your Lamb can barely strike — but whoever kills it dies too, and the spoils go to the bank.' : 'If a rival reveals a Jester, the rolling flips and everyone must roll <b>over</b>.'}</p>
           ${!sd ? `<div class="chance"><span class="hit">Hit ${pct(ch.hit)}</span><span class="kill">Kill ${pct(ch.kill)}</span><span class="miss">Miss ${pct(ch.miss)}</span></div>${r.board.length < CONFIG.boardCards[0] + CONFIG.boardCards[1] ? '<small>Odds use the cards shown so far.</small>' : ''}` : ''}
           ${diceRow(sd)}
@@ -293,8 +293,9 @@
       </ul>
       <h3>The battlefield</h3>
       <ul>
-        <li>Each land card matching your creature's land: <b>+${CONFIG.landBonus}</b> to its power.</li>
-        <li>If its opposite land is on the field: <b>${CONFIG.oppositePenalty}</b>. Opposites: ${opp}.</li>
+        <li>Each land card matching your creature's land: <b>+${CONFIG.landBonus}</b> to its hit range.</li>
+        <li>If its opposite land is on the field: <b>${CONFIG.oppositePenalty}</b> to its hit range. Opposites: ${opp}.</li>
+        <li>Lands never move the <b>kill number</b>: it is always the creature's own number. A Forest 7 with two Forests hits under 11, but only an exact 7 kills.</li>
         <li>Each number card equal to its power: <b>one extra roll</b>. A kill on any roll counts; otherwise your best hit counts.</li>
       </ul>
       <p class="hint">Higher power hits more often, but the exact number is likeliest around 7. A 12 almost never misses — and almost never kills. Big creatures are also expensive to wake.</p>

@@ -28,6 +28,22 @@ test('target: +2 per matching land, -2 once for an opposite land', () => {
   eq(E.target(7, 'Forest', [land('Swamp')], cfg).target, 7, 'non-opposite lands do nothing');
 });
 
+test('lands widen the hit range but the kill number stays the creature\'s own', () => {
+  const t = E.target(7, 'Forest', [land('Forest'), land('Forest')], cfg);
+  eq([t.target, t.kill], [11, 7]);
+  eq(E.target(7, 'Forest', [land('Desert')], cfg).kill, 7, 'penalty leaves kill alone');
+  eq(E.target(0, 'Forest', [land('Forest')], cfg).kill, 7, 'jester kills on 7');
+  // Forest 7 with one Forest: hits under 9, kills only on 7.
+  let r = E.resolveShowdown([{ p: 0, power: 7, land: 'Forest' }, { p: 1, power: 12, land: 'Swamp' }], [land('Forest')], cfg, faces(4, 5, 6, 6));
+  eq(r.res[0].best, 'miss', 'rolling 9 is neither under 9 nor a kill');
+  r = E.resolveShowdown([{ p: 0, power: 7, land: 'Forest' }, { p: 1, power: 12, land: 'Swamp' }], [land('Forest')], cfg, faces(3, 4, 6, 6));
+  eq(r.res[0].best, 'kill', 'exact 7 kills');
+  r = E.resolveShowdown([{ p: 0, power: 7, land: 'Forest' }, { p: 1, power: 12, land: 'Swamp' }], [land('Forest')], cfg, faces(4, 4, 6, 6));
+  eq(r.res[0].best, 'hit', '8 is in the widened range'); eq(r.res[0].gap, 1, 'gap measured from 7');
+  const ch = E.chances(11, 1, cfg, false, 7);
+  ok(Math.abs(ch.kill - 6 / 36) < 1e-9 && Math.abs(ch.hit - 27 / 36) < 1e-9, 'chances use the fixed kill number');
+});
+
 test('target: each number equal to the power gives an extra roll', () => {
   eq(E.target(5, 'Forest', [num(5), num(5), num(4)], cfg).rolls, 3);
   eq(E.target(5, 'Forest', [num(6)], cfg).rolls, 1);

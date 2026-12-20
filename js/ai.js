@@ -20,7 +20,7 @@
   // Plain hit/kill chances for a creature on an empty battlefield.
   function strength(power, cfg) {
     const t = target(power, LAND_NAMES[0], [], cfg);
-    return chances(t.target, 1, cfg, power === cfg.jester);
+    return chances(t.target, 1, cfg, power === cfg.jester, t.kill);
   }
 
   // Which resting creatures to pay to reactivate at the start of a round.

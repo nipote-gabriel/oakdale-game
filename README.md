@@ -43,8 +43,9 @@ Be the first kingdom to hold **5 points in each of the four gems**: Emerald, Sap
 - Slain creatures are eliminated for good.
 
 ### The battlefield
-- **+2** for each land card that matches the creature's land.
-- **−2** if the creature's opposite land is on the field (applied once).
+- **+2** to the hit range for each land card that matches the creature's land.
+- **−2** to the hit range if the creature's opposite land is on the field (applied once).
+- Lands never move the **kill number**, which is always the creature's own number. For example, a Forest 7 with two Forests on the field hits on anything under 11, but only an exact 7 kills.
 - **One extra roll** for each number card equal to the creature's power. A kill on any roll counts; otherwise the best hit counts.
 
 ### Spoils
@@ -64,7 +65,8 @@ These are the gaps in the original brief, filled with defaults. All of them are 
 - Starting mana is 40. The ante is 1 and opting in costs 1.
 - Auction raises are 1 and then 2 per step, with at most 3 raises per auction.
 - Table cap: a raise is only allowed if every other kingdom still in can afford to match it. This means there are no side pots.
-- The exact-kill number is the creature's modified target, so lands affect it too.
+- The opposite-land penalty doesn't move the kill number either. A 7 next to its opposite land hits under 5 but still kills on an exact 7.
+- The closest strike is measured from the kill number.
 - When several creatures hit, the **closest strike** wins: the hit nearest its own creature's number (for example, a 4 rolling 3 beats a 12 rolling 10) takes the pot and the gem. Set `splitPot: true` to make hitters share the pot instead.
 - The Jester's flip applies to every creature in the showdown. Number cards showing 0 give the Jester an extra roll.
 - The Jester costs 7 to reactivate (`jesterWakeCost`). At its printed cost of 0 it would be a free 7 that gets played every round.

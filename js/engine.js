@@ -36,6 +36,8 @@
 
   // ------------------------------------------------------------ combat maths
   // Target number for a creature given the battlefield cards shown.
+  // Lands move the hit range (target); the kill number is always the
+  // creature's own number (the Jester's is the number it fights as).
   function target(power, land, board, cfg) {
     const jester = power === cfg.jester;
     const parts = [{ label: jester ? 'Jester fights as' : 'Power', value: jester ? cfg.jesterPlaysAs : power }];
@@ -44,7 +46,7 @@
     const opp = LANDS[land].opposite;
     if (board.some((c) => c.kind === 'land' && c.land === opp)) parts.push({ label: `${opp} present (opposite)`, value: cfg.oppositePenalty });
     const rolls = 1 + board.filter((c) => c.kind === 'number' && c.n === power).length;
-    return { target: sum(parts.map((p) => p.value)), parts, rolls };
+    return { target: sum(parts.map((p) => p.value)), kill: parts[0].value, parts, rolls };
   }
 
   // Distribution of the dice total.
@@ -58,14 +60,14 @@
     return dist;
   }
 
-  // Chances for one creature: kill (any roll exactly on target) and hit
-  // (no kill, at least one roll under target), over `rolls` attempts.
+  // Chances for one creature: kill (any roll exactly on its kill number)
+  // and hit (no kill, at least one roll under target), over `rolls` attempts.
   // With `flipped` (a Jester in the showdown) a hit is a roll OVER target.
-  function chances(t, rolls, cfg, flipped) {
+  function chances(t, rolls, cfg, flipped, kill = t) {
     const dist = diceDist(cfg);
-    const pKill1 = t >= 0 ? dist[t] || 0 : 0;
+    const pKill1 = kill >= 0 ? dist[kill] || 0 : 0;
     let pUnder1 = 0;
-    dist.forEach((p, s) => { if (flipped ? s > t : s < t) pUnder1 += p; });
+    dist.forEach((p, s) => { if (s !== kill && (flipped ? s > t : s < t)) pUnder1 += p; });
     const pNoKill = Math.pow(1 - pKill1, rolls);
     const pMissAll = Math.pow(1 - pKill1 - pUnder1, rolls);
     return { kill: 1 - pNoKill, hit: pNoKill - pMissAll, miss: pMissAll };
@@ -94,12 +96,12 @@
       for (let i = 0; i < t.rolls; i++) {
         const dice = rollDice(rng, cfg);
         const total = sum(dice);
-        rolls.push({ dice, total, outcome: total === t.target ? 'kill' : (flipped ? total > t.target : total < t.target) ? 'hit' : 'miss' });
+        rolls.push({ dice, total, outcome: total === t.kill ? 'kill' : (flipped ? total > t.target : total < t.target) ? 'hit' : 'miss' });
       }
       const kill = rolls.find((r) => r.outcome === 'kill');
       const hits = rolls.filter((r) => r.outcome === 'hit');
       // The closest hit to the creature's number is its best strike.
-      const gap = (r) => Math.abs(t.target - r.total);
+      const gap = (r) => Math.abs(t.kill - r.total);
       const best = kill || (hits.length ? hits.reduce((a, b) => (gap(b) < gap(a) ? b : a)) : rolls[0]);
       return { ...e, t, rolls, best: best.outcome, bestTotal: best.total, gap: gap(best) };
     });
@@ -468,7 +470,7 @@
       const res = resolveShowdown(entries, r.board, cfg, this.rng);
       if (res.flipped) this.log('A Jester is in the showdown — the rolling flips: everyone must roll OVER their number.', 'reveal');
       for (const x of res.res) {
-        this.log(`${this.player(x.p).name} need${this.v(x.p, '', 's')} ${res.flipped ? 'over' : 'under'} ${x.t.target} (exactly ${x.t.target} kills): rolled ${x.rolls.map((y) => `${y.dice.join('+')}=${y.total}`).join(', ')} → ${x.best.toUpperCase()}.`);
+        this.log(`${this.player(x.p).name} need${this.v(x.p, '', 's')} ${res.flipped ? 'over' : 'under'} ${x.t.target} (exactly ${x.t.kill} kills): rolled ${x.rolls.map((y) => `${y.dice.join('+')}=${y.total}`).join(', ')} → ${x.best.toUpperCase()}.`);
       }
       // Deaths
       for (const p of res.dead) {
