@@ -1,210 +1,202 @@
 [
-  {
-    "id": "one.gear.blade-1",
-    "set": "one",
-    "name": "Blade 1",
-    "suit": "blade",
-    "number": 1,
-    "shootout": "armor"
-  },
-  {
-    "id": "one.gear.blade-2",
-    "set": "one",
-    "name": "Blade 2",
-    "suit": "blade",
-    "number": 2,
-    "shootout": "weapon"
-  },
-  {
-    "id": "one.gear.blade-3",
-    "set": "one",
-    "name": "Blade 3",
-    "suit": "blade",
-    "number": 3,
-    "shootout": "scope"
-  },
-  {
-    "id": "one.gear.blade-4",
-    "set": "one",
-    "name": "Blade 4",
-    "suit": "blade",
-    "number": 4
-  },
-  {
-    "id": "one.gear.blade-5",
-    "set": "one",
-    "name": "Blade 5",
-    "suit": "blade",
-    "number": 5
-  },
-  {
-    "id": "one.gear.blade-6",
-    "set": "one",
-    "name": "Blade 6",
-    "suit": "blade",
-    "number": 6
-  },
-  {
-    "id": "one.gear.blade-7",
-    "set": "one",
-    "name": "Blade 7",
-    "suit": "blade",
-    "number": 7
-  },
-  {
-    "id": "one.gear.pulse-1",
-    "set": "one",
-    "name": "Pulse 1",
-    "suit": "pulse",
-    "number": 1,
-    "shootout": "armor"
-  },
-  {
-    "id": "one.gear.pulse-2",
-    "set": "one",
-    "name": "Pulse 2",
-    "suit": "pulse",
-    "number": 2,
-    "shootout": "weapon"
-  },
-  {
-    "id": "one.gear.pulse-3",
-    "set": "one",
-    "name": "Pulse 3",
-    "suit": "pulse",
-    "number": 3,
-    "shootout": "scope"
-  },
-  {
-    "id": "one.gear.pulse-4",
-    "set": "one",
-    "name": "Pulse 4",
-    "suit": "pulse",
-    "number": 4
-  },
-  {
-    "id": "one.gear.pulse-5",
-    "set": "one",
-    "name": "Pulse 5",
-    "suit": "pulse",
-    "number": 5
-  },
-  {
-    "id": "one.gear.pulse-6",
-    "set": "one",
-    "name": "Pulse 6",
-    "suit": "pulse",
-    "number": 6
-  },
-  {
-    "id": "one.gear.pulse-7",
-    "set": "one",
-    "name": "Pulse 7",
-    "suit": "pulse",
-    "number": 7
-  },
-  {
-    "id": "one.gear.net-1",
-    "set": "one",
-    "name": "Net 1",
-    "suit": "net",
-    "number": 1,
-    "shootout": "armor"
-  },
-  {
-    "id": "one.gear.net-2",
-    "set": "one",
-    "name": "Net 2",
-    "suit": "net",
-    "number": 2,
-    "shootout": "weapon"
-  },
-  {
-    "id": "one.gear.net-3",
-    "set": "one",
-    "name": "Net 3",
-    "suit": "net",
-    "number": 3,
-    "shootout": "scope"
-  },
-  {
-    "id": "one.gear.net-4",
-    "set": "one",
-    "name": "Net 4",
-    "suit": "net",
-    "number": 4
-  },
-  {
-    "id": "one.gear.net-5",
-    "set": "one",
-    "name": "Net 5",
-    "suit": "net",
-    "number": 5
-  },
-  {
-    "id": "one.gear.net-6",
-    "set": "one",
-    "name": "Net 6",
-    "suit": "net",
-    "number": 6
-  },
-  {
-    "id": "one.gear.net-7",
-    "set": "one",
-    "name": "Net 7",
-    "suit": "net",
-    "number": 7
-  },
-  {
-    "id": "one.gear.hack-1",
-    "set": "one",
-    "name": "Hack 1",
-    "suit": "hack",
-    "number": 1,
-    "shootout": "armor"
-  },
-  {
-    "id": "one.gear.hack-2",
-    "set": "one",
-    "name": "Hack 2",
-    "suit": "hack",
-    "number": 2,
-    "shootout": "weapon"
-  },
-  {
-    "id": "one.gear.hack-3",
-    "set": "one",
-    "name": "Hack 3",
-    "suit": "hack",
-    "number": 3,
-    "shootout": "scope"
-  },
-  {
-    "id": "one.gear.hack-4",
-    "set": "one",
-    "name": "Hack 4",
-    "suit": "hack",
-    "number": 4
-  },
-  {
-    "id": "one.gear.hack-5",
-    "set": "one",
-    "name": "Hack 5",
-    "suit": "hack",
-    "number": 5
-  },
-  {
-    "id": "one.gear.hack-6",
-    "set": "one",
-    "name": "Hack 6",
-    "suit": "hack",
-    "number": 6
-  },
-  {
-    "id": "one.gear.hack-7",
-    "set": "one",
-    "name": "Hack 7",
-    "suit": "hack",
-    "number": 7
-  }
+ {
+  "id": "one.gear.blade-1",
+  "suit": "blade",
+  "number": 1
+ },
+ {
+  "id": "one.gear.blade-2",
+  "suit": "blade",
+  "number": 2
+ },
+ {
+  "id": "one.gear.blade-3",
+  "suit": "blade",
+  "number": 3
+ },
+ {
+  "id": "one.gear.blade-4",
+  "suit": "blade",
+  "number": 4
+ },
+ {
+  "id": "one.gear.blade-5",
+  "suit": "blade",
+  "number": 5
+ },
+ {
+  "id": "one.gear.blade-6",
+  "suit": "blade",
+  "number": 6
+ },
+ {
+  "id": "one.gear.blade-7",
+  "suit": "blade",
+  "number": 7
+ },
+ {
+  "id": "one.gear.blade-8",
+  "suit": "blade",
+  "number": 8
+ },
+ {
+  "id": "one.gear.blade-9",
+  "suit": "blade",
+  "number": 9
+ },
+ {
+  "id": "one.gear.blade-10",
+  "suit": "blade",
+  "number": 10
+ },
+ {
+  "id": "one.gear.pulse-1",
+  "suit": "pulse",
+  "number": 1
+ },
+ {
+  "id": "one.gear.pulse-2",
+  "suit": "pulse",
+  "number": 2
+ },
+ {
+  "id": "one.gear.pulse-3",
+  "suit": "pulse",
+  "number": 3
+ },
+ {
+  "id": "one.gear.pulse-4",
+  "suit": "pulse",
+  "number": 4
+ },
+ {
+  "id": "one.gear.pulse-5",
+  "suit": "pulse",
+  "number": 5
+ },
+ {
+  "id": "one.gear.pulse-6",
+  "suit": "pulse",
+  "number": 6
+ },
+ {
+  "id": "one.gear.pulse-7",
+  "suit": "pulse",
+  "number": 7
+ },
+ {
+  "id": "one.gear.pulse-8",
+  "suit": "pulse",
+  "number": 8
+ },
+ {
+  "id": "one.gear.pulse-9",
+  "suit": "pulse",
+  "number": 9
+ },
+ {
+  "id": "one.gear.pulse-10",
+  "suit": "pulse",
+  "number": 10
+ },
+ {
+  "id": "one.gear.net-1",
+  "suit": "net",
+  "number": 1
+ },
+ {
+  "id": "one.gear.net-2",
+  "suit": "net",
+  "number": 2
+ },
+ {
+  "id": "one.gear.net-3",
+  "suit": "net",
+  "number": 3
+ },
+ {
+  "id": "one.gear.net-4",
+  "suit": "net",
+  "number": 4
+ },
+ {
+  "id": "one.gear.net-5",
+  "suit": "net",
+  "number": 5
+ },
+ {
+  "id": "one.gear.net-6",
+  "suit": "net",
+  "number": 6
+ },
+ {
+  "id": "one.gear.net-7",
+  "suit": "net",
+  "number": 7
+ },
+ {
+  "id": "one.gear.net-8",
+  "suit": "net",
+  "number": 8
+ },
+ {
+  "id": "one.gear.net-9",
+  "suit": "net",
+  "number": 9
+ },
+ {
+  "id": "one.gear.net-10",
+  "suit": "net",
+  "number": 10
+ },
+ {
+  "id": "one.gear.hack-1",
+  "suit": "hack",
+  "number": 1
+ },
+ {
+  "id": "one.gear.hack-2",
+  "suit": "hack",
+  "number": 2
+ },
+ {
+  "id": "one.gear.hack-3",
+  "suit": "hack",
+  "number": 3
+ },
+ {
+  "id": "one.gear.hack-4",
+  "suit": "hack",
+  "number": 4
+ },
+ {
+  "id": "one.gear.hack-5",
+  "suit": "hack",
+  "number": 5
+ },
+ {
+  "id": "one.gear.hack-6",
+  "suit": "hack",
+  "number": 6
+ },
+ {
+  "id": "one.gear.hack-7",
+  "suit": "hack",
+  "number": 7
+ },
+ {
+  "id": "one.gear.hack-8",
+  "suit": "hack",
+  "number": 8
+ },
+ {
+  "id": "one.gear.hack-9",
+  "suit": "hack",
+  "number": 9
+ },
+ {
+  "id": "one.gear.hack-10",
+  "suit": "hack",
+  "number": 10
+ }
 ]

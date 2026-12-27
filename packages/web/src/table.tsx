@@ -1,65 +1,59 @@
 import { useEffect, useState } from 'react';
-import { CLASSES, config as baseConfig, gearValues, previewScore, previewThreat, type Action } from '@olj/engine';
-import { ME } from './local';
+import type { GameEvent } from '@olj/engine';
+import { ME, type LogLine } from './local';
 import { money } from './text';
-import { ClassIcon, MonsterArt, SuitIcon, SUIT_COLOR } from './art';
-import { GearCard, HunterCard, MonsterPoster, ResourceCard } from './cards';
-import { known, Standings, type Ctx } from './App';
+import { CardBack, GearCard, MonsterCard, MonsterDetail, TraitCard } from './cards';
+import type { Ctx } from './App';
 
-type Info = { kind: 'monster' } | { kind: 'trait'; id: string } | { kind: 'player'; id: string } | { kind: 'resources' } | null;
-
-/** Each player's last betting move this round, read from the log. */
-function lastMoves(ctx: Ctx) {
-  const moves: Record<string, string> = {};
-  const log = ctx.snap.log;
-  let start = 0;
-  for (let i = log.length - 1; i >= 0; i--) if (log[i].ev?.type === 'huntStart') { start = i; break; }
-  for (const l of log.slice(start)) {
-    const e = l.ev;
-    if (!e) continue;
-    const p = e.player as string;
-    if (e.type === 'bettingStart') for (const k of Object.keys(moves)) { if (moves[k] !== 'Bailed' && moves[k] !== 'All in') delete moves[k]; }
-    if (e.type === 'check') moves[p] = 'Check';
-    if (e.type === 'call') moves[p] = e.allIn ? 'All in' : `Call ${money(e.amount as number)}`;
-    if (e.type === 'raise') moves[p] = e.allIn ? 'All in' : `Raise ${money(e.amount as number)}`;
-    if (e.type === 'bail') moves[p] = 'Bailed';
+/** What was revealed in the current bidding round: the bids, then any match or fold. */
+function revealed(log: LogLine[]) {
+  let bids: Record<string, number> | null = null, choices: Record<string, string> = {}, key = 0;
+  for (let i = log.length - 1; i >= 0; i--) {
+    const e = log[i].ev;
+    if (e.type === 'choicesRevealed') choices = { ...(e.choices as Record<string, string>), ...choices };
+    if (e.type === 'bidsRevealed') { bids = e.bids as Record<string, number>; key = log[i].id; break; }
+    if (e.type === 'bidStart' || e.type === 'handStart') break;
   }
-  return moves;
+  return { bids, choices, key };
 }
 
 export function PokerTable({ ctx }: { ctx: Ctx }) {
   const { v, cards, snap, T } = ctx;
-  const h = v.hunt;
-  const [info, setInfo] = useState<Info>(null);
-  const [sel, setSel] = useState<string | null>(null);
-  const moves = lastMoves(ctx);
-  const seatsFrom = v.players.findIndex((p) => p.id === ME);
-  const others = [...v.players.slice(seatsFrom + 1), ...v.players.slice(0, seatsFrom)];
-  const arc = others.length === 4 ? [34, 0, 0, 34] : others.length === 3 ? [26, 0, 26] : [0, 0];
-  const last = [...snap.log].reverse().find((l) => (l.chat ? true : l.ev ? T.event(l.ev) !== null : false));
-  const caption = last ? (last.chat ? `${T.name(last.chat.who)}: “${last.chat.text}”` : T.event(last.ev!)) : '';
-
+  const [detail, setDetail] = useState(false);
+  const r = revealed(snap.log);
+  const at = v.players.findIndex((p) => p.id === ME);
+  const others = [...v.players.slice(at + 1), ...v.players.slice(0, at)];
+  const drop = others.length === 4 ? [30, 0, 0, 30] : others.length === 3 ? [24, 0, 24] : others.map(() => 0);
+  const last = [...snap.log].reverse().map((l) => T.event(l.ev)).find(Boolean);
+  const stage = v.phase === 'GAME_OVER' ? 'Game over' : v.phase === 'MATCH' ? `Bid ${v.round} of 3 · match or fold` : `Bid ${v.round} of 3`;
   return (
     <div className="room">
       <div className="felt">
-        <div className="seats">
-          {others.map((p, i) => <Seat key={p.id} ctx={ctx} id={p.id} move={moves[p.id]} drop={arc[i]} onInfo={() => setInfo({ kind: 'player', id: p.id })} />)}
-        </div>
+        <div className="seats">{others.map((p, i) => <Seat key={p.id} ctx={ctx} id={p.id} r={r} drop={drop[i]} />)}</div>
         <div className="center">
-          {caption && <p className="caption" aria-live="polite">{caption}</p>}
-          {h ? <Community ctx={ctx} onInfo={setInfo} /> : <div className="between-board"><Standings ctx={ctx} /></div>}
-          <div className="pot">
-            <Chips n={v.pot} />
-            <div><b>Pot {money(v.pot)}</b>{h && <small>Purse if caught: {money(v.purse)}</small>}</div>
-          </div>
+          <p className="caption" aria-live="polite">{last ?? ''}</p>
+          {v.monster && (
+            <div className="community">
+              <MonsterCard cards={cards} id={v.monster} threat={v.threat!} bounty={v.bounty!} onClick={() => setDetail(true)} />
+              {[0, 1].map((i) => <TraitCard key={`${v.huntNo}-${i}-${v.traits[i] ?? ''}`} cards={cards} id={v.traits[i] ?? null} index={i + 1} />)}
+            </div>
+          )}
+          <div className="pot"><Chips n={v.pot} /><div><b>Pot {money(v.pot)}</b><small>{stage}</small></div></div>
         </div>
-        <Seat ctx={ctx} id={ME} move={moves[ME]} drop={0} mine onInfo={() => setInfo({ kind: 'player', id: ME })} />
+        <Seat ctx={ctx} id={ME} r={r} drop={0} mine />
       </div>
       <div className="dock">
-        <Tray ctx={ctx} sel={sel} setSel={setSel} onResources={() => setInfo({ kind: 'resources' })} />
-        <ActionBar ctx={ctx} sel={sel} setSel={setSel} />
+        <Hand ctx={ctx} />
+        <ActionBar ctx={ctx} />
       </div>
-      {info && <InfoSheet ctx={ctx} info={info} onClose={() => setInfo(null)} />}
+      {detail && v.monster && (
+        <div className="overlay" onClick={() => setDetail(false)}>
+          <div className="sheet info" onClick={(e) => e.stopPropagation()} role="dialog">
+            <MonsterDetail cards={cards} id={v.monster} />
+            <div className="row end"><button className="btn hot" onClick={() => setDetail(false)}>Close</button></div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -78,269 +72,99 @@ function Chips({ n }: { n: number }) {
   );
 }
 
-function Seat({ ctx, id, move, drop, mine, onInfo }: { ctx: Ctx; id: string; move?: string; drop: number; mine?: boolean; onInfo: () => void }) {
-  const { v, cards, T } = ctx;
+const Fist = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" className="fist">
+    <path d="M6 9.5c0-1.4 1-2.5 2.3-2.5h8c1.5 0 2.7 1.2 2.7 2.7V14c0 3.6-2.9 6.5-6.5 6.5h-1C8.3 20.5 6 18.2 6 15.3Z" fill="#f3eee2" stroke="#141414" strokeWidth="1.4" />
+    <path d="M9 7v4M12 7v4M15 7v4M6 12.5h4" stroke="#141414" strokeWidth="1.4" strokeLinecap="round" />
+  </svg>
+);
+
+function Seat({ ctx, id, r, drop, mine }: { ctx: Ctx; id: string; r: ReturnType<typeof revealed>; drop: number; mine?: boolean }) {
+  const { v, T } = ctx;
   const p = v.players.find((x) => x.id === id)!;
-  const h = v.hunt;
-  const hunter = p.hunter ? cards.hunters[p.hunter] : null;
-  const turn = h?.toAct === id || (v.phase === 'BETWEEN_HUNTS' && v.between?.current === id);
-  const out = !!h && (!p.inHunt || p.bailed);
-  const status = !h ? '' : p.bailed ? 'Bailed' : !p.inHunt ? 'Sitting out' : turn ? (mine ? 'Your turn' : 'Thinking…') : move ?? (p.allIn ? 'All in' : '');
-  const played = mine ? h?.myPlayed ?? [] : [];
+  let status: React.ReactNode = null, cls = '';
+  if (p.out) { status = 'Out'; cls = ' out'; }
+  else if (p.folded) { status = 'Folded'; cls = ' out'; }
+  else if (v.phase === 'BID') status = p.pending ? <><span className="dots" aria-hidden="true"><i /><i /><i /></span> {mine ? 'your bid' : 'thinking'}</> : <><Fist /> {mine && v.myBid !== null ? `locked ${money(v.myBid)}` : 'locked in'}</>;
+  else if (v.phase === 'MATCH' && p.pending) status = <><span className="dots" aria-hidden="true"><i /><i /><i /></span> {mine ? 'match or fold?' : 'deciding'}</>;
+  const bid = r.bids?.[id];
+  const choice = r.choices[id];
   return (
-    <div className={`seat${mine ? ' mine' : ''}${turn ? ' turn' : ''}${out ? ' out' : ''}`} style={{ marginTop: drop }}>
-      <button className="seat-box" onClick={onInfo} aria-label={`${T.name(id)}: ${money(p.cash)}. Details`}>
-        <span className="avatar" style={{ ['--suit' as string]: hunter ? SUIT_COLOR[hunter.suit] : '#6d665c' }}>
-          {hunter ? <SuitIcon suit={hunter.suit} size={mine ? 22 : 18} /> : <span>{T.name(id).slice(0, 1)}</span>}
-        </span>
-        <span className="who">
-          <b>{T.name(id)}</b>
-          <span className="cash">{money(p.cash)}</span>
-        </span>
-        {hunter && <span className="hunter-line">{hunter.name} · P{hunter.power}</span>}
-        {status && <span className={`move${turn ? ' now' : ''}`}>{status}</span>}
-        {p.blame > 0 && <span className="blame-dot" title={`${p.blame} blame`}>{p.blame}</span>}
-        {v.dealer === id && <span className="dealer" title="Dealer">D</span>}
-      </button>
-      {h && p.inHunt && !p.bailed && (
-        <div className="down" aria-label={`${p.playedCount} gear played`}>
-          {mine ? played.map((g) => <GearCard key={g} cards={cards} id={g} mini />) : Array.from({ length: p.playedCount }, (_, i) => <span key={i} className="back-mini" />)}
-        </div>
+    <div className={`seat${mine ? ' mine' : ''}${p.pending ? ' turn' : ''}${cls}`} style={{ marginTop: drop }}>
+      <div className="seat-box">
+        <span className="avatar">{T.name(id).slice(0, 1)}</span>
+        <span className="who"><b>{T.name(id)}</b><span className="cash">{money(p.cash)}</span></span>
+        {status && <span className={`move${p.pending ? ' now' : ''}`}>{status}</span>}
+      </div>
+      {!mine && !p.out && <div className="down">{p.folded ? null : <><CardBack size="tiny" /><CardBack size="tiny" /></>}</div>}
+      {bid !== undefined && !p.out && (
+        <span key={r.key} className={`bet-chip pop${choice === 'fold' ? ' folded' : ''}`}><i />{money(bid)}{choice === 'match' ? ` → ${money(v.topBid)}` : choice === 'fold' ? ' · fold' : ''}</span>
       )}
-      {p.roundBet > 0 && <span className="bet-chip"><i />{money(p.roundBet)}</span>}
     </div>
   );
 }
 
-function Community({ ctx, onInfo }: { ctx: Ctx; onInfo: (i: Info) => void }) {
+function Hand({ ctx }: { ctx: Ctx }) {
   const { v, cards } = ctx;
-  const h = v.hunt!;
-  const m = cards.monsters[h.monster.id];
-  const hidden = h.monster.threat === null;
-  const threat = previewThreat(cards, baseConfig, known(v), v.players.filter((p) => p.inHunt && !p.bailed).length);
-  const cls = CLASSES[m.class as keyof typeof CLASSES];
-  return (
-    <>
-      <div className="community">
-        <button className="mmon" onClick={() => onInfo({ kind: 'monster' })} aria-label={`${m.name}. Details`}>
-          <span className="mm-top"><span>Wanted</span><span>{m.size}</span></span>
-          <MonsterArt id={m.id} cls={m.class} size={m.size} />
-          <b className="mm-name">{m.name}</b>
-          <span className="mm-stats"><span><small>Threat</small><b>{hidden ? '??' : threat}</b></span><span><small>Bounty</small><b>{money(h.monster.bounty)}</b></span></span>
-        </button>
-        {[0, 1, 2].map((i) => {
-          const t = h.traits[i];
-          if (!t) return <div key={i} className="tcard empty"><small>Trait {i + 1}</small><span>Round {i + 1}</span></div>;
-          if (!t.id) return <div key={i} className="tcard down"><small>Trait {i + 1}</small><b>Face down</b><span>Flips at the reveal</span></div>;
-          const c = cards.traits[t.id];
-          return <button key={i} className={`tcard${t.faceUp ? '' : ' peek'}`} onClick={() => onInfo({ kind: 'trait', id: t.id! })}><small>Trait {i + 1}{t.faceUp ? '' : ' · peeked'}</small><b>{c.name}</b><span>{c.rulesText}</span></button>;
-        })}
-      </div>
-      <p className="class-line">
-        <ClassIcon cls={m.class} size={18} /> {m.class[0].toUpperCase() + m.class.slice(1)}: <SuitIcon suit={cls.weakTo} size={16} /> {cap(cls.weakTo)} gear +2 · <SuitIcon suit={cls.ignores} size={16} /> {cap(cls.ignores)} gear counts 0
-        {m.abilityText !== 'None' && <><br /><span className="ab">{m.abilityText}</span></>}
-      </p>
-    </>
-  );
-}
-const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-
-function Tray({ ctx, sel, setSel, onResources }: { ctx: Ctx; sel: string | null; setSel: (g: string | null) => void; onResources: () => void }) {
-  const { v, cards, snap } = ctx;
-  const h = v.hunt;
+  const sc = v.myScore;
   const me = v.players.find((p) => p.id === ME)!;
-  if (!h) {
-    return (
-      <div className="tray">
-        <div className="tray-head"><span>Your crew</span>{me.resources.length > 0 && <button className="btn small" onClick={onResources}>Resources ({me.resources.length})</button>}</div>
-        <div className="crew">{me.crew.map((c) => <HunterCard key={c} cards={cards} id={c} small />)}</div>
-      </div>
-    );
-  }
-  const hunter = h.myPick;
-  const k = known(v);
-  const values = hunter ? gearValues(cards, baseConfig, { ...k, hunter }, h.myHand) : {};
-  const playable = new Set(snap.legal.filter((a) => a.type === 'playGear').map((a) => (a as { gear: string }).gear));
-  const suit = hunter ? cards.hunters[hunter].suit : null;
-  const flushAlive = !!suit && h.myPlayed.length < 3 && h.myPlayed.every((g) => cards.gear[g].suit === suit) && h.myHand.filter((g) => cards.gear[g].suit === suit).length >= 3 - h.myPlayed.length;
-  const total = hunter ? previewScore(cards, baseConfig, { ...k, hunter, gear: h.myPlayed }).total : null;
-  const hc = hunter ? cards.hunters[hunter] : null;
+  if (!sc || me.out) return <div className="tray"><p className="muted">No cards.</p></div>;
+  const parts = sc.cards.map((c) => `${c.value}`).join(' + ') + sc.bonuses.map((b) => ` + ${b.by} ${b.label}`).join('');
+  const notes = sc.cards.flatMap((c) => c.notes).concat(sc.bonuses.map((b) => `${b.label} +${b.by}`));
+  const enough = v.threat !== null && sc.total >= v.threat;
   return (
-    <div className="tray">
-      <div className="tray-head">
-        {hc ? <span><SuitIcon suit={hc.suit} size={16} /> <b>{hc.name}</b> · Power {hc.power} · hits {hc.hits.map((r) => r.join('/') || '–').join(' | ')}</span> : <span>Your gear</span>}
-        {total !== null && <span className="total">Your total <b>{total}</b></span>}
-        {me.resources.length > 0 && <button className="btn small" onClick={onResources}>Resources ({me.resources.length})</button>}
+    <div className={`tray${me.folded ? ' folded' : ''}`}>
+      <div className="hole">
+        {v.myHand.map((g, i) => <GearCard key={g} cards={cards} id={g} value={sc.cards[i]?.value} note={sc.cards[i]?.notes.join(', ')} />)}
       </div>
-      <div className="hand">
-        {h.myHand.map((g) => (
-          <GearCard key={g} cards={cards} id={g} value={hunter ? values[g] : undefined} flush={flushAlive && cards.gear[g].suit === suit}
-            selected={sel === g} onClick={playable.has(g) ? () => setSel(sel === g ? null : g) : undefined} />
-        ))}
-        {h.myHand.length === 0 && <p className="muted">{me.bailed ? 'You bailed. Your hunter is safe.' : 'All your gear is on the table.'}</p>}
+      <div className="score">
+        <small>Your score</small>
+        <b className={enough ? 'ok' : ''}>{sc.total}</b>
+        <span className="vs">{enough ? `beats Threat ${v.threat}` : `Threat ${v.threat}: ${v.threat! - sc.total} short`}</span>
+        <span className="calc">{parts}{notes.length ? '' : ''}</span>
+        {me.folded && <span className="vs">You folded this hand.</span>}
       </div>
-      {flushAlive && h.myHand.length > 0 && <p className="tray-note">Outlined cards keep a flush alive: all 3 in your hunter's suit is +6.</p>}
     </div>
   );
 }
 
-function ActionBar({ ctx, sel, setSel }: { ctx: Ctx; sel: string | null; setSel: (g: string | null) => void }) {
-  const { v, snap, T, act, cards } = ctx;
-  const legal = snap.legal;
-  const h = v.hunt;
-  const me = v.players.find((p) => p.id === ME)!;
-  const [raising, setRaising] = useState(false);
+function ActionBar({ ctx }: { ctx: Ctx }) {
+  const { v, snap, act, T } = ctx;
   const [amount, setAmount] = useState(0);
-  const turnKey = `${v.huntNo}-${h?.round}-${h?.toAct}-${h?.currentBet}`;
-  useEffect(() => { setRaising(false); setAmount(0); }, [turnKey]);
-  const wait = (text: string) => <div className="actions waiting"><span className="dots" aria-hidden="true"><i /><i /><i /></span>{text}</div>;
-
-  if (v.phase === 'BET' && h) {
-    if (h.toAct !== ME) return wait(h.toAct ? `${T.name(h.toAct)} is thinking…` : 'Betting…');
-    const owe = h.currentBet - me.roundBet;
-    const check = legal.find((a) => a.type === 'check'), call = legal.find((a) => a.type === 'call'), bail = legal.find((a) => a.type === 'bail');
-    const canRaise = legal.some((a) => a.type === 'raise');
-    const min = v.config.bigBlind, max = me.cash - Math.max(0, owe);
-    const amt = Math.max(min, Math.min(max, amount || min));
-    const presets = [{ l: 'Min', n: min }, { l: '½ pot', n: Math.round(v.pot / 2 / 5) * 5 }, { l: 'Pot', n: v.pot }, { l: 'All in', n: max }].filter((x) => x.n >= min && x.n <= max);
-    return (
-      <div className="actions">
-        {raising && canRaise && max >= min && (
-          <div className="raise-panel">
-            <div className="presets">{presets.map((x) => <button key={x.l} className="chip" onClick={() => setAmount(x.n)}>{x.l}</button>)}<span className="grow" /><button className="chip" onClick={() => setRaising(false)}>Cancel</button></div>
-            <label htmlFor="raise">Raise by <b>{money(amt)}</b></label>
-            <input id="raise" type="range" min={min} max={max} step={5} value={amt} onChange={(e) => setAmount(Number(e.target.value))} />
-          </div>
-        )}
-        <p className="act-note">{owe > 0 ? `${money(owe)} to call` : 'Nothing to call'} · Bail keeps your hunter safe but loses what you've bet</p>
-        <div className="act-row">
-          {bail && <button className="btn act fold" onClick={() => act(bail)}>Bail</button>}
-          {check && <button className="btn act" onClick={() => act(check)}>Check</button>}
-          {call && <button className="btn act" onClick={() => act(call)}>{owe >= me.cash ? `All in ${money(me.cash)}` : `Call ${money(owe)}`}</button>}
-          {canRaise && max >= min && (raising
-            ? <button className="btn act hot" onClick={() => { if (act({ type: 'raise', player: ME, amount: amt })) { setRaising(false); setAmount(0); } }}>Raise {money(amt)}</button>
-            : <button className="btn act hot" onClick={() => setRaising(true)}>Raise…</button>)}
-        </div>
-      </div>
-    );
-  }
-  if ((v.phase === 'PLAY_GEAR' || v.phase === 'SOLO_PLAY') && h) {
-    if (!legal.some((a) => a.type === 'playGear')) return wait('Waiting for everyone to play a card…');
-    return (
-      <div className="actions">
-        <p className="act-note">{v.phase === 'SOLO_PLAY' ? 'You hunt alone. ' : `Round ${h.round}. `}Pick a gear card from your hand. It goes on the table face down.</p>
-        <div className="act-row">
-          <button className="btn act hot" disabled={!sel} onClick={() => { if (sel && act({ type: 'playGear', player: ME, gear: sel })) setSel(null); }}>{sel ? `Play ${cards.gear[sel].name} face down` : 'Tap a card first'}</button>
-        </div>
-      </div>
-    );
-  }
-  if (v.phase === 'CHOOSE_HUNTER') return wait(legal.some((a) => a.type === 'pickHunter') ? 'Pick your hunter…' : 'The others are picking hunters…');
-  if (v.phase === 'BETWEEN_HUNTS') return wait(v.between?.current && v.between.current !== ME ? `${T.name(v.between.current)} is shopping between hunts…` : 'Next hunt coming up…');
-  const opts = legal.filter((a) => a.type !== 'useResource' || v.phase === 'BLAME_REACT');
-  if (['BLAME', 'BLAME_REACT', 'HOARD_SWAP'].includes(v.phase) && opts.length) {
-    return (
-      <div className="actions">
-        <p className="act-note">{v.phase === 'BLAME' ? 'Time ran out with no deal. Vote: who gets the blame?' : v.phase === 'HOARD_SWAP' ? 'Your resources are full. Swap one for the new card, or pass.' : "You're being blamed."}</p>
-        <div className="act-row">{opts.map((a, i) => <button key={i} className="btn act" onClick={() => act(a)}>{T.action(a)}</button>)}</div>
-      </div>
-    );
-  }
-  const inIt = !!h?.deal?.players.includes(ME) || !!h?.shootout?.dealPlayers.includes(ME);
-  if (v.phase === 'DEAL' || v.phase === 'LAST_SECOND_DEAL') return wait(inIt ? 'Making a deal…' : "You're out of this one. The others are making a deal…");
-  if (v.phase.startsWith('SHOOTOUT') || v.phase === 'TAKE_THINGS') return wait(inIt ? 'Shootout!' : "Shootout in progress. You're out of it.");
-  return wait('…');
-}
-
-/** Pick a hunter, or shop between hunts: a sheet over the table. */
-export function TurnSheet({ ctx }: { ctx: Ctx }) {
-  const { v, snap, act, cards } = ctx;
-  const legal = snap.legal;
+  useEffect(() => { setAmount(0); }, [v.huntNo, v.round]);
   const me = v.players.find((p) => p.id === ME)!;
-  if (v.phase === 'CHOOSE_HUNTER') {
-    const picks = legal.filter((a): a is Extract<Action, { type: 'pickHunter' }> => a.type === 'pickHunter');
-    if (!picks.length) return null;
-    const h = v.hunt!;
-    const m = cards.monsters[h.monster.id];
-    const cls = CLASSES[m.class as keyof typeof CLASSES];
+  const waitingOn = v.players.filter((p) => p.pending && p.id !== ME).map((p) => T.name(p.id));
+  const wait = (text: string) => <div className="actions waiting">{text}</div>;
+  if (v.phase === 'BID') {
+    if (!snap.legal.length) return wait(me.folded ? 'You folded. Watching the rest of the hand…' : `Bid locked in at ${money(v.myBid ?? 0)}. ${waitingOn.length ? `Waiting for ${waitingOn.join(', ')}…` : 'Revealing…'}`);
+    const step = v.config.bidStep, max = v.limit;
+    const amt = Math.min(max, amount);
+    const half = Math.round(v.pot / 2 / step) * step;
+    const presets = [{ l: '$0', n: 0 }, { l: money(step), n: step }, { l: `½ pot`, n: half }, { l: `Max ${money(max)}`, n: max }].filter((x, i, a) => x.n <= max && a.findIndex((y) => y.n === x.n) === i);
     return (
-      <div className="overlay">
-        <div className="sheet">
-          <p className="kicker">Hunt {v.huntNo} · {m.name}, a {m.size} {m.class}</p>
-          <h2>Who goes on this hunt?</h2>
-          <p>Pick one hunter from your crew. Gear in your hunter's suit gets +1. This monster is weak to <b>{cap(cls.weakTo)}</b> (+2) and ignores <b>{cap(cls.ignores)}</b> (counts 0).</p>
-          <div className="hand small">{h.myHand.map((g) => <GearCard key={g} cards={cards} id={g} />)}</div>
-          <div className="choices">{picks.map((a) => <HunterCard key={a.hunter} cards={cards} id={a.hunter} onClick={() => act(a)} />)}</div>
+      <div className="actions">
+        <p className="act-note">Secret bid. All bids show at once; the top bid sets the price to stay in.</p>
+        <div className="presets">{presets.map((x) => <button key={x.l} className={`chip${amt === x.n ? ' on' : ''}`} onClick={() => setAmount(x.n)}>{x.l}</button>)}</div>
+        <div className="bid-row">
+          <button className="btn step" aria-label="Bid less" disabled={amt <= 0} onClick={() => setAmount(Math.max(0, amt - step))}>−</button>
+          <output className="amt" htmlFor="bid" aria-live="polite">{money(amt)}</output>
+          <button className="btn step" aria-label="Bid more" disabled={amt >= max} onClick={() => setAmount(Math.min(max, amt + step))}>+</button>
+          <button className="btn act hot" onClick={() => act({ type: 'bid', player: ME, amount: amt })}>{amt === 0 ? 'Lock in $0' : `Lock in ${money(amt)}`}</button>
         </div>
       </div>
     );
   }
-  if (v.phase === 'BETWEEN_HUNTS' && v.between?.current === ME) {
-    const buys = legal.filter((a): a is Extract<Action, { type: 'buyResource' }> => a.type === 'buyResource');
-    const recruit = legal.find((a) => a.type === 'recruit');
+  if (v.phase === 'MATCH') {
+    if (!snap.legal.length) return wait(me.folded ? 'You folded.' : `${waitingOn.length ? `${waitingOn.join(', ')} ${waitingOn.length > 1 ? 'are' : 'is'} deciding to match or fold…` : 'Revealing…'}`);
     return (
-      <div className="overlay">
-        <div className="sheet">
-          <p className="kicker">Between hunts</p>
-          <h2>Shop</h2>
-          <p>You have {money(me.cash)}. Buy one resource ({money(v.config.resourceCost)}, hold {v.config.maxResources} at most) and recruit one hunter ({money(v.config.recruitCost)}, crew of {v.config.maxCrew} at most).</p>
-          <div className="market">
-            {v.market.map((r, i) => {
-              const a = buys.find((b) => b.index === i);
-              return <ResourceCard key={r.uid} cards={cards} id={r.card} onClick={a ? () => act(a) : undefined} label={`Buy ${money(v.config.resourceCost)}`} />;
-            })}
-          </div>
-          <div className="row end">
-            {recruit && <button className="btn" onClick={() => act(recruit)}>Recruit a random hunter ({money(v.config.recruitCost)})</button>}
-            <button className="btn hot big" onClick={() => act({ type: 'pass', player: ME })}>Done, next hunt</button>
-          </div>
+      <div className="actions match-bar">
+        <p className="act-note">Top bid {money(v.topBid)}. Pay {money(v.owe)} more to stay in, or fold and lose the {money(me.put)} you've put in.</p>
+        <div className="act-row">
+          <button className="btn act fold" onClick={() => act({ type: 'fold', player: ME })}>Fold</button>
+          <button className="btn act hot" onClick={() => act({ type: 'match', player: ME })}>Match {money(v.owe)}</button>
         </div>
       </div>
     );
   }
-  return null;
-}
-
-function InfoSheet({ ctx, info, onClose }: { ctx: Ctx; info: NonNullable<Info>; onClose: () => void }) {
-  const { v, cards, T, snap, act } = ctx;
-  const h = v.hunt;
-  let body = null;
-  if (info.kind === 'monster' && h) {
-    const threat = previewThreat(cards, baseConfig, known(v), v.players.filter((p) => p.inHunt && !p.bailed).length);
-    body = <MonsterPoster cards={cards} id={h.monster.id} threat={h.monster.threat} adjusted={h.monster.threat === null ? null : threat} bounty={h.monster.bounty} hidden={h.monster.threat === null} />;
-  } else if (info.kind === 'trait') {
-    const t = cards.traits[info.id];
-    body = <><p className="kicker">Trait</p><h2>{t.name}</h2><p>{t.rulesText}</p></>;
-  } else if (info.kind === 'player') {
-    const p = v.players.find((x) => x.id === info.id)!;
-    body = (
-      <>
-        <p className="kicker">{info.id === ME ? 'You' : 'Player'}</p>
-        <h2>{T.name(p.id)} · {money(p.cash)}</h2>
-        <p>{p.blame} blame · {p.busts} times bust · crew of {p.crew.length}</p>
-        {p.hunter ? <HunterCard cards={cards} id={p.hunter} /> : <p className="muted">Hunter not revealed yet.</p>}
-        {info.id === ME && <div className="crew">{p.crew.filter((c) => c !== p.hunter).map((c) => <HunterCard key={c} cards={cards} id={c} small />)}</div>}
-        {p.resources.length > 0 && <div className="resources">{p.resources.map((r) => <ResourceCard key={r.uid} cards={cards} id={r.card} uses={r.uses} />)}</div>}
-      </>
-    );
-  } else if (info.kind === 'resources') {
-    const me = v.players.find((x) => x.id === ME)!;
-    body = (
-      <>
-        <h2>Your resources</h2>
-        <div className="resources">{me.resources.map((r) => {
-          const use = snap.legal.find((a) => a.type === 'useResource' && a.resource === r.uid && v.phase !== 'BLAME_REACT');
-          return <ResourceCard key={r.uid} cards={cards} id={r.card} uses={r.uses} onClick={use ? () => { act(use); onClose(); } : undefined} label="Use now" />;
-        })}</div>
-      </>
-    );
-  }
-  return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet info" onClick={(e) => e.stopPropagation()} role="dialog">
-        {body}
-        <div className="row end"><button className="btn hot" onClick={onClose}>Close</button></div>
-      </div>
-    </div>
-  );
+  return wait('Game over.');
 }

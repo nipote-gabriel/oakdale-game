@@ -1,76 +1,60 @@
 import type { Catalog } from '@olj/engine';
+import { CLASSES } from '@olj/engine';
 import { ClassIcon, MonsterArt, SuitIcon, SUIT_COLOR } from './art';
-import { CLASS_NAMES, money, SHOOTOUT_TEXT, SUIT_NAMES } from './text';
+import { CLASS_NAMES, money, SUIT_NAMES } from './text';
 
-export function MonsterPoster({ cards, id, threat, adjusted, bounty, hidden }: { cards: Catalog; id: string; threat: number | null; adjusted: number | null; bounty: number; hidden: boolean }) {
-  const m = cards.monsters[id];
-  const kws = m.keywords.map((k) => ({ k, text: keywordText(k) }));
+/** A gear card, drawn like a playing card. `value` is what it counts for right now. */
+export function GearCard({ cards, id, value, size = 'big', note }: { cards: Catalog; id: string; value?: number; size?: 'big' | 'small'; note?: string }) {
+  const g = cards.gear[id];
+  const changed = value !== undefined && value !== g.number;
   return (
-    <article className="poster" aria-label={`Wanted: ${m.name}`}>
+    <div className={`pcard ${size}${value === 0 ? ' zero' : ''}`} style={{ ['--suit' as string]: SUIT_COLOR[g.suit] }} aria-label={`${SUIT_NAMES[g.suit]} ${g.number}${value !== undefined ? `, counts ${value}` : ''}`}>
+      <span className="corner tl"><b>{g.number}</b><SuitIcon suit={g.suit} size={size === 'big' ? 16 : 12} /></span>
+      <span className="pip"><SuitIcon suit={g.suit} size={size === 'big' ? 44 : 26} /></span>
+      <span className="corner br"><b>{g.number}</b></span>
+      {changed && <span className={`counts${value! > g.number ? ' up' : ' down'}`}>{value}</span>}
+      {note && <span className="pnote">{note}</span>}
+    </div>
+  );
+}
+
+export const CardBack = ({ size = 'small' }: { size?: 'big' | 'small' | 'tiny' }) => <div className={`pcard back ${size}`} aria-hidden="true" />;
+
+export function MonsterCard({ cards, id, threat, bounty, onClick }: { cards: Catalog; id: string; threat: number; bounty: number; onClick?: () => void }) {
+  const m = cards.monsters[id];
+  const cls = CLASSES[m.class];
+  return (
+    <button className="mcard" onClick={onClick} aria-label={`Wanted: ${m.name}. Threat ${threat}, bounty ${money(bounty)}`}>
+      <span className="mc-top"><span>Wanted</span><span className="mc-size">{m.size}</span></span>
+      <MonsterArt id={m.id} cls={m.class} size={m.size} />
+      <b className="mc-name">{m.name}</b>
+      <span className="mc-class"><ClassIcon cls={m.class} size={15} /> {CLASS_NAMES[m.class]}</span>
+      <span className="mc-stats">
+        <span><small>Threat</small><b className={threat !== m.threat ? 'changed' : ''}>{threat}</b></span>
+        <span><small>Bounty</small><b className={bounty !== m.bounty ? 'changed' : ''}>{money(bounty)}</b></span>
+      </span>
+      <span className="mc-rule"><SuitIcon suit={cls.weakTo} size={14} /> +3 <span className="sep" /> <SuitIcon suit={cls.ignores} size={14} /> 0</span>
+    </button>
+  );
+}
+
+export function TraitCard({ cards, id, index }: { cards: Catalog; id: string | null; index: number }) {
+  if (!id) return <div className="tcard empty"><small>Trait {index}</small><span>Flips after bid {index}</span></div>;
+  const t = cards.traits[id];
+  return <div className="tcard flip"><small>Trait {index}</small><b>{t.name}</b><span>{t.rulesText}</span></div>;
+}
+
+export function MonsterDetail({ cards, id }: { cards: Catalog; id: string }) {
+  const m = cards.monsters[id];
+  const cls = CLASSES[m.class];
+  return (
+    <article className="poster">
       <header><span className="wanted">Wanted</span><span className="size">{m.size}</span></header>
       <MonsterArt id={m.id} cls={m.class} size={m.size} />
       <h2>{m.name}</h2>
-      <div className="tags"><ClassIcon cls={m.class} size={22} /><span>{CLASS_NAMES[m.class]}</span></div>
-      <div className="stats">
-        <div><small>Threat</small><b>{hidden || threat === null ? '??' : adjusted ?? threat}</b>{!hidden && adjusted !== null && adjusted !== threat && <em>printed {threat}</em>}</div>
-        <div><small>Bounty</small><b>{money(bounty)}</b></div>
-      </div>
-      {m.abilityText !== 'None' && <p className="ability">{m.abilityText.replace(/\s*(Bite|Hoard)\.?$/i, '')}</p>}
-      {kws.map(({ k, text }) => <p key={k} className="ability"><b>{k[0].toUpperCase() + k.slice(1)}:</b> {text}</p>)}
       <p className="flavor">{m.flavor}</p>
+      <p><b>{CLASS_NAMES[m.class]}.</b> <SuitIcon suit={cls.weakTo} size={16} /> {SUIT_NAMES[cls.weakTo]} cards get +3. <SuitIcon suit={cls.ignores} size={16} /> {SUIT_NAMES[cls.ignores]} cards count 0.</p>
+      <p>Printed Threat {m.threat}, bounty {money(m.bounty)}. Catch it with the best hand at or above the Threat.</p>
     </article>
-  );
-}
-
-function keywordText(k: string) {
-  if (k === 'bite') return 'if a deal falls short, the hunter who added the least dies.';
-  if (k === 'hoard') return 'when caught, every hunter who was paid draws a resource.';
-  return k;
-}
-
-export function HunterCard({ cards, id, onClick, selected, small, owner }: { cards: Catalog; id: string; onClick?: () => void; selected?: boolean; small?: boolean; owner?: string }) {
-  const h = cards.hunters[id];
-  const Tag = onClick ? 'button' : 'div';
-  return (
-    <Tag className={`hunter${selected ? ' selected' : ''}${small ? ' small' : ''}`} onClick={onClick} style={{ ['--suit' as string]: SUIT_COLOR[h.suit] }} aria-pressed={onClick ? !!selected : undefined}>
-      <div className="hunter-top"><SuitIcon suit={h.suit} size={small ? 16 : 20} /><span className="hname">{h.name}</span><span className="power" title="Power">{h.power}</span></div>
-      {owner && <div className="owner">{owner}</div>}
-      <div className="hits">
-        {h.hits.map((r, i) => <span key={i}><small>Roll {i + 1}</small>{r.length ? r.join(' ') : '–'}</span>)}
-      </div>
-      {!small && h.rulesText !== 'None' && <p>{h.rulesText}</p>}
-    </Tag>
-  );
-}
-
-export function GearCard({ cards, id, value, onClick, selected, flush, faceDown, mini }: { cards: Catalog; id: string; value?: number; onClick?: () => void; selected?: boolean; flush?: boolean; faceDown?: boolean; mini?: boolean }) {
-  if (faceDown) return <div className="gear back" aria-label="face-down gear card" />;
-  const g = cards.gear[id];
-  const Tag = onClick ? 'button' : 'div';
-  return (
-    <Tag className={`gear${selected ? ' selected' : ''}${flush ? ' flush' : ''}${mini ? ' mini' : ''}`} onClick={onClick} style={{ ['--suit' as string]: SUIT_COLOR[g.suit] }}
-      aria-label={`${SUIT_NAMES[g.suit]} ${g.number}${value !== undefined ? `, counts as ${value}` : ''}`} title={g.shootout ? SHOOTOUT_TEXT[g.shootout] : undefined}>
-      <span className="num">{g.number}</span>
-      <SuitIcon suit={g.suit} size={22} />
-      <span className="suit">{g.shootout ? g.shootout[0].toUpperCase() + g.shootout.slice(1) : SUIT_NAMES[g.suit]}</span>
-      {value !== undefined && <span className={`val${value > g.number ? ' up' : value < g.number ? ' down' : ''}`}>{value}</span>}
-    </Tag>
-  );
-}
-
-export function TraitCard({ cards, id, index, faceUp }: { cards: Catalog; id: string | null; index: number; faceUp: boolean }) {
-  if (!id) return <div className="trait back"><small>Trait {index}</small><b>Face down</b><span>Revealed when the deal is agreed</span></div>;
-  const t = cards.traits[id];
-  return <div className={`trait${faceUp ? '' : ' peeked'}`}><small>Trait {index}{faceUp ? '' : ' · you peeked'}</small><b>{t.name}</b><span>{t.rulesText}</span></div>;
-}
-
-export function ResourceCard({ cards, id, uses, onClick, label }: { cards: Catalog; id: string; uses?: number; onClick?: () => void; label?: string }) {
-  const r = cards.resources[id];
-  return (
-    <div className="resource">
-      <b>{r.name}</b>{uses !== undefined && r.uses > 1 && <small> · {uses} uses</small>}
-      <span>{r.rulesText}</span>
-      {onClick && <button className="btn small" onClick={onClick}>{label ?? 'Use'}</button>}
-    </div>
   );
 }

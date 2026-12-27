@@ -1,620 +1,173 @@
 [
-  {
-    "id": "one.monster.toast-drone",
-    "set": "one",
-    "name": "Toast Drone",
-    "class": "machine",
-    "size": "small",
-    "threat": 18,
-    "bounty": 15,
-    "flavor": "It only knows one setting: charcoal.",
-    "keywords": [],
-    "abilityText": "None",
-    "ability": [],
-    "looseText": "Leaving a shootout costs an extra $10.",
-    "loose": [
-      {
-        "on": "always",
-        "do": "changeConfig",
-        "key": "leaveCost",
-        "by": 10
-      }
-    ]
-  },
-  {
-    "id": "one.monster.crypto-pigeon",
-    "set": "one",
-    "name": "Crypto Pigeon",
-    "class": "beast",
-    "size": "small",
-    "threat": 19,
-    "bounty": 15,
-    "flavor": "Steals bread, mints coins, rugs everyone.",
-    "keywords": [],
-    "abilityText": "None",
-    "ability": [],
-    "looseText": "The richest player pays the bank $10 at the start of each hunt.",
-    "loose": [
-      {
-        "on": "huntStart",
-        "do": "payToBank",
-        "who": "richest",
-        "amount": 10
-      }
-    ]
-  },
-  {
-    "id": "one.monster.pop-up-ad",
-    "set": "one",
-    "name": "Pop-Up Ad",
-    "class": "program",
-    "size": "small",
-    "threat": 20,
-    "bounty": 20,
-    "flavor": "Congratulations! You are the millionth hunter!",
-    "keywords": [],
-    "abilityText": "None",
-    "ability": [],
-    "looseText": "Resources cost $5 more.",
-    "loose": [
-      {
-        "on": "always",
-        "do": "changeConfig",
-        "key": "resourceCost",
-        "by": 5
-      }
-    ]
-  },
-  {
-    "id": "one.monster.smart-fridge-prime",
-    "set": "one",
-    "name": "Smart Fridge Prime",
-    "class": "machine",
-    "size": "small",
-    "threat": 22,
-    "bounty": 20,
-    "flavor": "Has opinions about your yogurt.",
-    "keywords": [],
-    "abilityText": "None",
-    "ability": [],
-    "looseText": "You can hold only 1 resource. Discard down to 1 now.",
-    "loose": [
-      {
-        "on": "always",
-        "do": "changeConfig",
-        "key": "maxResources",
-        "set": 1
-      }
-    ]
-  },
-  {
-    "id": "one.monster.haunted-tote-bag",
-    "set": "one",
-    "name": "Haunted Tote Bag",
-    "class": "freak",
-    "size": "small",
-    "threat": 24,
-    "bounty": 25,
-    "flavor": "It came free with a purchase. Nobody remembers what.",
-    "keywords": [],
-    "abilityText": "None",
-    "ability": [],
-    "looseText": "Bust players restart with $15 more.",
-    "loose": [
-      {
-        "on": "always",
-        "do": "changeConfig",
-        "key": "restartCash",
-        "by": 15
-      }
-    ]
-  },
-  {
-    "id": "one.monster.the-reply-guy",
-    "set": "one",
-    "name": "The Reply Guy",
-    "class": "freak",
-    "size": "small",
-    "threat": 26,
-    "bounty": 25,
-    "flavor": "Well, actually, it's a bounty hunter.",
-    "keywords": [],
-    "abilityText": "None",
-    "ability": [],
-    "looseText": "Up to 5 raises are allowed per betting round.",
-    "loose": [
-      {
-        "on": "always",
-        "do": "changeConfig",
-        "key": "maxRaisesPerRound",
-        "set": 5
-      }
-    ]
-  },
-  {
-    "id": "one.monster.unpaid-intern-4000",
-    "set": "one",
-    "name": "Unpaid Intern 4000",
-    "class": "machine",
-    "size": "standard",
-    "threat": 38,
-    "bounty": 30,
-    "flavor": "Will work for exposure. Has been exposed.",
-    "keywords": [
-      "hoard"
-    ],
-    "abilityText": "Hoard",
-    "ability": [],
-    "looseText": "Recruiting costs $10 more.",
-    "loose": [
-      {
-        "on": "always",
-        "do": "changeConfig",
-        "key": "recruitCost",
-        "by": 10
-      }
-    ]
-  },
-  {
-    "id": "one.monster.grief-bot",
-    "set": "one",
-    "name": "Grief Bot",
-    "class": "program",
-    "size": "standard",
-    "threat": 40,
-    "bounty": 35,
-    "flavor": "Trained on every comment section ever.",
-    "keywords": [],
-    "abilityText": "Bailing costs an extra $5, paid to the pot.",
-    "ability": [
-      {
-        "on": "bail",
-        "do": "payToPot",
-        "who": "self",
-        "amount": 5
-      }
-    ],
-    "looseText": "You can't leave a shootout before roll 1.",
-    "loose": [
-      {
-        "on": "always",
-        "do": "forbid",
-        "what": "leave",
-        "roll": 1
-      }
-    ]
-  },
-  {
-    "id": "one.monster.the-raccoon-union",
-    "set": "one",
-    "name": "The Raccoon Union",
-    "class": "beast",
-    "size": "standard",
-    "threat": 42,
-    "bounty": 40,
-    "flavor": "Solidarity forever. Also, your trash.",
-    "keywords": [
-      "hoard"
-    ],
-    "abilityText": "Hoard",
-    "ability": [],
-    "looseText": "The poorest player gets $10 from the bank at the start of each hunt.",
-    "loose": [
-      {
-        "on": "huntStart",
-        "do": "gainCash",
-        "who": "poorest",
-        "amount": 10
-      }
-    ]
-  },
-  {
-    "id": "one.monster.customer-support",
-    "set": "one",
-    "name": "Customer Support",
-    "class": "program",
-    "size": "standard",
-    "threat": 43,
-    "bounty": 35,
-    "flavor": "Your call is important to it.",
-    "keywords": [],
-    "abilityText": "The deal timer is 30 seconds.",
-    "ability": [
-      {
-        "on": "always",
-        "do": "changeConfig",
-        "key": "dealSeconds",
-        "set": 30
-      }
-    ],
-    "looseText": "Every deal timer is cut in half.",
-    "loose": [
-      {
-        "on": "always",
-        "do": "changeConfig",
-        "key": "dealSeconds",
-        "mul": 0.5
-      },
-      {
-        "on": "always",
-        "do": "changeConfig",
-        "key": "lastSecondDealSeconds",
-        "mul": 0.5
-      }
-    ]
-  },
-  {
-    "id": "one.monster.recall-notice",
-    "set": "one",
-    "name": "Recall Notice",
-    "class": "machine",
-    "size": "standard",
-    "threat": 44,
-    "bounty": 45,
-    "flavor": "Do not operate near hunters.",
-    "keywords": [
-      "bite"
-    ],
-    "abilityText": "Bite",
-    "ability": [],
-    "looseText": "Armor doesn't work.",
-    "loose": [
-      {
-        "on": "always",
-        "do": "forbid",
-        "what": "armor"
-      }
-    ]
-  },
-  {
-    "id": "one.monster.terms-and-conditions",
-    "set": "one",
-    "name": "Terms and Conditions",
-    "class": "program",
-    "size": "standard",
-    "threat": 46,
-    "bounty": 45,
-    "flavor": "By hunting it, you agree to everything.",
-    "keywords": [],
-    "abilityText": "Only 3 splits may be proposed. If none is accepted, time is up.",
-    "ability": [
-      {
-        "on": "always",
-        "do": "limitProposals",
-        "count": 3
-      }
-    ],
-    "looseText": "Each blame token costs $10 more in final standings.",
-    "loose": [
-      {
-        "on": "always",
-        "do": "changeConfig",
-        "key": "blameCost",
-        "by": 10
-      }
-    ]
-  },
-  {
-    "id": "one.monster.mother-goose-9",
-    "set": "one",
-    "name": "Mother Goose 9",
-    "class": "beast",
-    "size": "standard",
-    "threat": 47,
-    "bounty": 50,
-    "flavor": "Nine lives. Eight of them are angry.",
-    "keywords": [
-      "bite"
-    ],
-    "abilityText": "Bite",
-    "ability": [],
-    "looseText": "Everyone is dealt 4 gear cards instead of 5.",
-    "loose": [
-      {
-        "on": "always",
-        "do": "changeConfig",
-        "key": "handSize",
-        "by": -1
-      }
-    ]
-  },
-  {
-    "id": "one.monster.deepfake-dave",
-    "set": "one",
-    "name": "Deepfake Dave",
-    "class": "freak",
-    "size": "standard",
-    "threat": 48,
-    "bounty": 50,
-    "flavor": "Looks just like your uncle. Isn't.",
-    "keywords": [],
-    "abilityText": "His Threat is hidden until the reveal. Only his size is shown.",
-    "ability": [
-      {
-        "on": "always",
-        "do": "hideInfo",
-        "what": "threat"
-      }
-    ],
-    "looseText": "The second trait is also dealt face down and flips at the reveal.",
-    "loose": [
-      {
-        "on": "always",
-        "do": "changeConfig",
-        "key": "faceUpTraits",
-        "by": -1
-      }
-    ]
-  },
-  {
-    "id": "one.monster.sourdough",
-    "set": "one",
-    "name": "Sourdough",
-    "class": "freak",
-    "size": "standard",
-    "threat": 50,
-    "bounty": 55,
-    "flavor": "A starter that never stopped starting.",
-    "keywords": [],
-    "abilityText": "Threat +2 for each raise made this hunt.",
-    "ability": [
-      {
-        "on": "scoreThreat",
-        "do": "changeThreat",
-        "perRaise": 2
-      }
-    ],
-    "looseText": "Every later monster has Threat +3.",
-    "loose": [
-      {
-        "on": "scoreThreat",
-        "do": "changeThreat",
-        "by": 3
-      }
-    ]
-  },
-  {
-    "id": "one.monster.subway-swan",
-    "set": "one",
-    "name": "Subway Swan",
-    "class": "beast",
-    "size": "standard",
-    "threat": 52,
-    "bounty": 60,
-    "flavor": "Rides for free. Bites for fun.",
-    "keywords": [],
-    "abilityText": "Flushes are worth 0.",
-    "ability": [
-      {
-        "on": "scoreGear",
-        "do": "changeFlush",
-        "set": 0
-      }
-    ],
-    "looseText": "Flushes are worth 3 less, to a minimum of 0.",
-    "loose": [
-      {
-        "on": "scoreGear",
-        "do": "changeFlush",
-        "by": -3
-      }
-    ]
-  },
-  {
-    "id": "one.monster.the-wellness-coach",
-    "set": "one",
-    "name": "The Wellness Coach",
-    "class": "program",
-    "size": "big",
-    "threat": 62,
-    "bounty": 75,
-    "flavor": "Have you tried drinking water? Have you tried it harder?",
-    "keywords": [],
-    "abilityText": "Any Power of 9 or more counts as 5.",
-    "ability": [
-      {
-        "on": "scorePower",
-        "do": "setPower",
-        "ifAtLeast": 9,
-        "value": 5
-      }
-    ],
-    "looseText": "Weakness bonuses are worth +1 more.",
-    "loose": [
-      {
-        "on": "always",
-        "do": "changeConfig",
-        "key": "weaknessBonus",
-        "by": 1
-      }
-    ]
-  },
-  {
-    "id": "one.monster.the-landlord",
-    "set": "one",
-    "name": "The Landlord",
-    "class": "machine",
-    "size": "big",
-    "threat": 64,
-    "bounty": 80,
-    "flavor": "A sentient apartment building. Rent is due.",
-    "keywords": [],
-    "abilityText": "Everyone still in pays $5 to the pot after each betting round.",
-    "ability": [
-      {
-        "on": "bettingRoundEnd",
-        "do": "payToPot",
-        "who": "active",
-        "amount": 5
-      }
-    ],
-    "looseText": "Antes go up by $5.",
-    "loose": [
-      {
-        "on": "always",
-        "do": "changeConfig",
-        "key": "ante",
-        "by": 5
-      }
-    ]
-  },
-  {
-    "id": "one.monster.the-open-mic",
-    "set": "one",
-    "name": "The Open Mic",
-    "class": "freak",
-    "size": "big",
-    "threat": 66,
-    "bounty": 85,
-    "flavor": "Next up: forty minutes of original poetry.",
-    "keywords": [],
-    "abilityText": "Nobody can bail after round 1. A player who can't call goes all in.",
-    "ability": [
-      {
-        "on": "always",
-        "do": "forbid",
-        "what": "bail",
-        "afterRound": 1
-      }
-    ],
-    "looseText": "Every hunter also hits on 7.",
-    "loose": [
-      {
-        "on": "always",
-        "do": "addHitNumber",
-        "number": 7
-      }
-    ]
-  },
-  {
-    "id": "one.monster.the-wedding-swarm",
-    "set": "one",
-    "name": "The Wedding Swarm",
-    "class": "machine",
-    "size": "big",
-    "threat": 68,
-    "bounty": 90,
-    "flavor": "Four hundred drones, one open bar.",
-    "keywords": [
-      "bite"
-    ],
-    "abilityText": "Bite",
-    "ability": [],
-    "looseText": "Every later bounty is $10 higher.",
-    "loose": [
-      {
-        "on": "always",
-        "do": "changeBounty",
-        "by": 10
-      }
-    ]
-  },
-  {
-    "id": "one.monster.the-moth-dealership",
-    "set": "one",
-    "name": "The Moth Dealership",
-    "class": "beast",
-    "size": "big",
-    "threat": 72,
-    "bounty": 100,
-    "flavor": "Zero percent financing. One hundred percent moths.",
-    "keywords": [
-      "hoard"
-    ],
-    "abilityText": "Hoard",
-    "ability": [],
-    "looseText": "Every later bounty is $10 lower.",
-    "loose": [
-      {
-        "on": "always",
-        "do": "changeBounty",
-        "by": -10
-      }
-    ]
-  },
-  {
-    "id": "one.monster.the-homeowners-association",
-    "set": "one",
-    "name": "The Homeowners Association",
-    "class": "freak",
-    "size": "big",
-    "threat": 76,
-    "bounty": 110,
-    "flavor": "Your bounty violates bylaw 14(c).",
-    "keywords": [],
-    "abilityText": "The single highest gear card in the hunt counts as 0.",
-    "ability": [
-      {
-        "on": "scoreGear",
-        "do": "setGearValue",
-        "which": "highestInHunt",
-        "value": 0
-      }
-    ],
-    "looseText": "Crews can hold only 2 hunters. Return extras now.",
-    "loose": [
-      {
-        "on": "always",
-        "do": "changeConfig",
-        "key": "maxCrew",
-        "set": 2
-      }
-    ]
-  },
-  {
-    "id": "one.monster.the-algorithm",
-    "set": "one",
-    "name": "The Algorithm",
-    "class": "program",
-    "size": "boss",
-    "threat": 88,
-    "bounty": 160,
-    "flavor": "It knows what you want. It wants it more.",
-    "keywords": [],
-    "abilityText": "Draw a fourth trait at the reveal and apply it.",
-    "ability": [
-      {
-        "on": "reveal",
-        "do": "drawTrait",
-        "count": 1
-      }
-    ],
-    "looseText": "Retiring takes $25 more.",
-    "loose": [
-      {
-        "on": "always",
-        "do": "changeConfig",
-        "key": "retireAt",
-        "by": 25
-      }
-    ]
-  },
-  {
-    "id": "one.monster.the-last-mall",
-    "set": "one",
-    "name": "The Last Mall",
-    "class": "beast",
-    "size": "boss",
-    "threat": 94,
-    "bounty": 180,
-    "flavor": "Everything must go. Including you.",
-    "keywords": [],
-    "abilityText": "If it escapes, it counts as 2 escapes.",
-    "ability": [
-      {
-        "on": "escaped",
-        "do": "countEscape",
-        "by": 1
-      }
-    ],
-    "looseText": "Everyone is dealt 1 extra gear card.",
-    "loose": [
-      {
-        "on": "always",
-        "do": "changeConfig",
-        "key": "handSize",
-        "by": 1
-      }
-    ]
-  }
+ {
+  "id": "one.monster.toast-drone",
+  "name": "Toast Drone",
+  "size": "small",
+  "class": "machine",
+  "threat": 9,
+  "bounty": 20,
+  "flavor": "Burns everything, including bridges."
+ },
+ {
+  "id": "one.monster.pop-up-ad",
+  "name": "Pop-Up Ad",
+  "size": "small",
+  "class": "program",
+  "threat": 9,
+  "bounty": 20,
+  "flavor": "You can't close it. You can only hunt it."
+ },
+ {
+  "id": "one.monster.sewer-gator",
+  "name": "Sewer Gator",
+  "size": "small",
+  "class": "beast",
+  "threat": 10,
+  "bounty": 20,
+  "flavor": "Bigger than the rumor."
+ },
+ {
+  "id": "one.monster.mall-santa",
+  "name": "Mall Santa",
+  "size": "small",
+  "class": "freak",
+  "threat": 10,
+  "bounty": 20,
+  "flavor": "Knows if you've been bad. Hates it."
+ },
+ {
+  "id": "one.monster.smart-fridge-prime",
+  "name": "Smart Fridge Prime",
+  "size": "small",
+  "class": "machine",
+  "threat": 10,
+  "bounty": 20,
+  "flavor": "Has opinions about your yogurt."
+ },
+ {
+  "id": "one.monster.haunted-tote-bag",
+  "name": "Haunted Tote Bag",
+  "size": "small",
+  "class": "freak",
+  "threat": 9,
+  "bounty": 20,
+  "flavor": "It holds more than groceries."
+ },
+ {
+  "id": "one.monster.customer-support",
+  "name": "Customer Support",
+  "size": "standard",
+  "class": "program",
+  "threat": 12,
+  "bounty": 35,
+  "flavor": "Your hunt is important to us."
+ },
+ {
+  "id": "one.monster.subway-swan",
+  "name": "Subway Swan",
+  "size": "standard",
+  "class": "beast",
+  "threat": 12,
+  "bounty": 35,
+  "flavor": "Nobody remembers it boarding."
+ },
+ {
+  "id": "one.monster.deepfake-dave",
+  "name": "Deepfake Dave",
+  "size": "standard",
+  "class": "program",
+  "threat": 13,
+  "bounty": 35,
+  "flavor": "Looks like Dave. Isn't."
+ },
+ {
+  "id": "one.monster.the-open-mic",
+  "name": "The Open Mic",
+  "size": "standard",
+  "class": "freak",
+  "threat": 13,
+  "bounty": 35,
+  "flavor": "It has a tight five. Run."
+ },
+ {
+  "id": "one.monster.repo-mech",
+  "name": "Repo Mech",
+  "size": "standard",
+  "class": "machine",
+  "threat": 12,
+  "bounty": 35,
+  "flavor": "Here for your car, your house and you."
+ },
+ {
+  "id": "one.monster.rooftop-wolf",
+  "name": "Rooftop Wolf",
+  "size": "standard",
+  "class": "beast",
+  "threat": 13,
+  "bounty": 35,
+  "flavor": "Howls at the billboards."
+ },
+ {
+  "id": "one.monster.the-landlord",
+  "name": "The Landlord",
+  "size": "big",
+  "class": "freak",
+  "threat": 15,
+  "bounty": 60,
+  "flavor": "The rent is due. Forever."
+ },
+ {
+  "id": "one.monster.grid-wyrm",
+  "name": "Grid Wyrm",
+  "size": "big",
+  "class": "beast",
+  "threat": 16,
+  "bounty": 60,
+  "flavor": "Lives in the power lines. Eats the lights."
+ },
+ {
+  "id": "one.monster.firewall-golem",
+  "name": "Firewall Golem",
+  "size": "big",
+  "class": "program",
+  "threat": 15,
+  "bounty": 60,
+  "flavor": "Nothing gets in. Nothing gets out."
+ },
+ {
+  "id": "one.monster.self-driving-hearse",
+  "name": "Self-Driving Hearse",
+  "size": "big",
+  "class": "machine",
+  "threat": 16,
+  "bounty": 60,
+  "flavor": "It always arrives on time."
+ },
+ {
+  "id": "one.monster.the-last-mall",
+  "name": "The Last Mall",
+  "size": "boss",
+  "class": "machine",
+  "threat": 18,
+  "bounty": 100,
+  "flavor": "Every store is open. None of them sell anything."
+ },
+ {
+  "id": "one.monster.the-algorithm",
+  "name": "The Algorithm",
+  "size": "boss",
+  "class": "program",
+  "threat": 18,
+  "bounty": 100,
+  "flavor": "It already knows how this ends."
+ },
+ {
+  "id": "one.monster.mother-of-moths",
+  "name": "Mother of Moths",
+  "size": "boss",
+  "class": "freak",
+  "threat": 18,
+  "bounty": 100,
+  "flavor": "Drawn to every light in the city."
+ }
 ]

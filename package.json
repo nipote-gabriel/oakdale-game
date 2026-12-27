@@ -9,7 +9,6 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "cards:check": "tsx packages/engine/src/tools/cards-check.ts",
-    "cards:test": "tsx packages/engine/src/tools/cards-test.ts",
     "sim": "tsx packages/engine/src/tools/sim.ts"
   },
   "devDependencies": {

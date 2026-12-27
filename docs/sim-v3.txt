@@ -1,0 +1,33 @@
+3000 games, 4 players, 31465 hands (10.5 hunts a game; 27.9% ended early with one player left)
+
+Monsters caught, by size:
+  small     92.1% of 10656
+  standard  83.4% of 10658
+  big       68.9% of 7989
+  boss      50.1% of 2162
+Escaped at the showdown: 19.6% of hands
+Decided by last one in: 41.2% of hands
+Split by a tie: 2.6% of hands
+Average pot at the end of a hand: $113
+Secret bids above $0: 36.7%; folds per hand: 1.04
+Players busted out per game: 2.10
+
+Traits that changed a score in a caught showdown (share of showdowns where it was face up):
+  Sharp         43.2%
+  Charged       43.7%
+  Tangled       44.0%
+  Glitched      46.6%
+  Odd Luck      69.0%
+  Even Keel     71.0%
+  Lucky Low     64.2%
+  Underdog      77.0%
+  Glare         31.4%
+  Twins         13.6%
+  Matching      38.6%
+  Thin Skinned  67.9%
+  Thick Hide    changes the Threat or bounty, not scores
+  Limping       changes the Threat or bounty, not scores
+  Crowd Shy     changes the Threat or bounty, not scores
+  Jackpot       changes the Threat or bounty, not scores
+
+Wins by seat: seat 1 24.6%, seat 2 24.6%, seat 3 26.3%, seat 4 24.5%

@@ -1,129 +1,67 @@
-/**
- * Working out the total, in the rule book's order:
- *  1. replace gear values   2. add bonuses   3. ignored gear → 0
- *  4. highest gear → 0 (once)   5. flush and pattern bonuses (printed suits/numbers)
- *  6. hunter Power, after Power effects.   Then adjust the Threat and compare.
- */
-import type { Effect } from '@olj/cards';
-import { CLASSES } from './config.js';
-import { dealerOrder, effectiveConfig, sources } from './effects.js';
-import type { GameState, PlayerId } from './types.js';
+import type { GearCard, MonsterCard, TraitCard } from '@olj/cards';
+import { CLASSES, type Config } from './config.js';
 
-export interface GearScore { id: string; suit: string; printed: number; value: number; notes: string[] }
-export interface Breakdown {
-  player: PlayerId; hunter: string; gear: GearScore[];
-  isFlush: boolean; flush: number; patterns: number; power: number; total: number;
+export interface CardScore { id: string; value: number; notes: string[] }
+export interface Score { total: number; cards: CardScore[]; bonuses: { label: string; by: number }[] }
+
+type Fx = { do: string; from: string; [k: string]: unknown };
+const effects = (traits: TraitCard[]): Fx[] => traits.flatMap((t) => t.effects.map((e) => ({ ...e, from: t.name })));
+
+/** Scores a hand of gear against a monster and the traits turned over so far, in rule-book order. */
+export function scoreHand(hand: GearCard[], monster: MonsterCard, traits: TraitCard[], cfg: Config): Score {
+  const fx = effects(traits);
+  const cls = CLASSES[monster.class];
+  const wfx = fx.filter((e) => e.do === 'weaknessBonus');
+  const weak = wfx.reduce((v, e) => Math.max(v, e.to as number), cfg.weaknessBonus);
+  const weakNote = wfx.length ? `${wfx[0].from}: weakness +${weak}` : `weakness +${weak}`;
+  const cards: (CardScore & { ignored: boolean })[] = hand.map((g) => {
+    const c = { id: g.id, value: g.number, notes: [] as string[], ignored: false };
+    // 1. swap values
+    for (const e of fx) if (e.do === 'setValue' && (e.numbers as number[]).includes(g.number)) { c.value = e.to as number; c.notes.push(`${e.from}: counts ${c.value}`); }
+    // 2. ignored suit
+    if (g.suit === cls.ignores) { c.value = 0; c.ignored = true; c.notes.push('ignored suit: 0'); return c; }
+    // 3. bonuses
+    if (g.suit === cls.weakTo) { c.value += weak; c.notes.push(weakNote); }
+    for (const e of fx) {
+      if (e.do === 'suitBonus' && e.suit === g.suit) { c.value += e.by as number; c.notes.push(`${e.from} +${e.by}`); }
+      if (e.do === 'parityBonus' && (g.number % 2 === 1) === (e.parity === 'odd')) { c.value += e.by as number; c.notes.push(`${e.from} +${e.by}`); }
+    }
+    return c;
+  });
+  // 4. high and low (a card at 0 still counts; ties: the first card is the higher)
+  if (cards.length === 2) {
+    const hi = cards[0].value >= cards[1].value ? 0 : 1;
+    const lo = 1 - hi;
+    for (const e of fx) {
+      if (e.do === 'lowerTimes' && !cards[lo].ignored) { cards[lo].value *= e.by as number; cards[lo].notes.push(`${e.from} ×${e.by}`); }
+    }
+    for (const e of fx) {
+      if (e.do === 'higherHalf' && !cards[hi].ignored) { cards[hi].value = Math.floor(cards[hi].value / 2); cards[hi].notes.push(`${e.from}: half`); }
+    }
+  }
+  // 5. hand bonuses on printed numbers and suits
+  const bonuses: { label: string; by: number }[] = [];
+  if (hand.length === 2) {
+    for (const e of fx) {
+      if (e.do === 'pairBonus' && hand[0].number === hand[1].number) bonuses.push({ label: e.from, by: e.by as number });
+      if (e.do === 'suitedBonus' && hand[0].suit === hand[1].suit) bonuses.push({ label: e.from, by: e.by as number });
+    }
+  }
+  const total = cards.reduce((t, c) => t + c.value, 0) + bonuses.reduce((t, b) => t + b.by, 0);
+  return { total, cards: cards.map(({ ignored: _i, ...c }) => c), bonuses };
 }
-export interface HuntScore { totals: Breakdown[]; sum: number; threat: number; bounty: number; caught: boolean }
 
-/** Effects that apply to scoring, given which traits are face up. */
-function scoringEffects(s: GameState, trigger: string) {
-  return sources(s, trigger);
-}
-
-export function threat(s: GameState, participants: number): number {
-  const h = s.hunt!;
-  let t = s.cards.monsters[h.monster].threat;
-  for (const { e } of scoringEffects(s, 'scoreThreat')) {
-    if (e.do !== 'changeThreat') continue;
-    if (typeof e.perRaise === 'number') t += e.perRaise * h.raisesThisHunt;
-    if (typeof e.perHunterBeyond === 'number') t += (e.by as number) * Math.max(0, participants - e.perHunterBeyond);
-    else if (typeof e.by === 'number') t += e.by;
+export function threatOf(monster: MonsterCard, traits: TraitCard[], playersIn: number) {
+  let t = monster.threat;
+  for (const e of effects(traits)) {
+    if (e.do === 'threat') t += e.by as number;
+    if (e.do === 'threatPerPlayer') t += (e.by as number) * playersIn;
   }
   return Math.max(0, t);
 }
 
-export function bounty(s: GameState): number {
-  const h = s.hunt!;
-  let b = s.cards.monsters[h.monster].bounty;
-  for (const { e } of sources(s, 'always')) if (e.do === 'changeBounty') b += e.by as number;
-  return Math.max(0, b);
-}
-
-export function scoreHunt(s: GameState, participants: PlayerId[], opts: { ignoreHighest?: boolean } = {}): HuntScore {
-  const h = s.hunt!;
-  const cfg = effectiveConfig(s);
-  const monster = s.cards.monsters[h.monster];
-  const gearFx = scoringEffects(s, 'scoreGear');
-  const powerFx = scoringEffects(s, 'scorePower');
-  const fx = (name: string) => gearFx.filter((x) => x.e.do === name);
-
-  let weakTo: string | null = CLASSES[monster.class].weakTo;
-  let ignores: string | null = CLASSES[monster.class].ignores;
-  for (const { e } of fx('clearClass')) { if (e.weakness) weakTo = null; if (e.ignores) ignores = null; }
-  let weakMul = 1, weakBy = 0;
-  for (const { e } of fx('changeWeakness')) { if (typeof e.mul === 'number') weakMul *= e.mul; if (typeof e.by === 'number') weakBy += e.by; }
-  const weakBonus = cfg.weaknessBonus * weakMul + weakBy;
-
-  const totals: Breakdown[] = participants.map((p) => {
-    const hunter = s.cards.hunters[h.picks[p]];
-    const gear: GearScore[] = (h.played[p] ?? []).map((id) => {
-      const g = s.cards.gear[id];
-      return { id, suit: g.suit, printed: g.number, value: g.number, notes: [] };
-    });
-    // 1. Replace gear values.
-    for (const { e, card } of fx('setGearValue')) {
-      if (!Array.isArray(e.numbers)) continue;
-      for (const g of gear) if ((e.numbers as number[]).includes(g.printed)) { g.value = e.value as number; g.notes.push(`${card}: counts as ${e.value}`); }
-    }
-    // 2. Bonuses.
-    for (const g of gear) {
-      if (g.suit === hunter.suit) { g.value += cfg.matchBonus; g.notes.push(`match +${cfg.matchBonus}`); }
-      if (weakTo && g.suit === weakTo) { g.value += weakBonus; g.notes.push(`weakness +${weakBonus}`); }
-      for (const { e, card } of fx('addGearValue')) if (!e.suit || e.suit === g.suit) { g.value += e.by as number; g.notes.push(`${card}: +${e.by}`); }
-    }
-    // 3. Ignored gear counts as 0.
-    for (const g of gear) if (ignores && g.suit === ignores) { g.value = 0; g.notes.push('ignored'); }
-    // 4. Highest gear card counts as 0 (applied once, whatever the number of effects).
-    if (!opts.ignoreHighest && fx('setGearValue').some(({ e }) => e.which === 'highest') && gear.length) {
-      const top = gear.reduce((a, b) => (b.value > a.value ? b : a));
-      top.value = 0; top.notes.push('highest counts as 0');
-    }
-    // 5. Flush and patterns check printed suits and numbers.
-    const isFlush = gear.length === 3 && gear.every((g) => g.suit === hunter.suit);
-    let flush = 0;
-    if (isFlush) flush = flushValue(cfg.flushBonus, gearFx.filter((x) => x.e.do === 'changeFlush' && (x.e.who !== 'self' || x.owner === p)).map((x) => x.e));
-    let patterns = 0;
-    const nums = gear.map((g) => g.printed).sort((a, b) => a - b);
-    for (const { e } of fx('patternBonus')) {
-      if (e.pattern === 'sequence' && nums.length === 3 && nums[1] === nums[0] + 1 && nums[2] === nums[1] + 1) patterns += e.by as number;
-      if (e.pattern === 'pair' && nums.some((n, i) => nums.indexOf(n) !== i)) patterns += e.by as number;
-    }
-    return { player: p, hunter: hunter.id, gear, isFlush, flush, patterns, power: hunter.power, total: 0 };
-  });
-
-  // 4b. "The single highest gear card in the hunt counts as 0": after each player's own, one card in all.
-  // Ties go to the player closest to the dealer's left.
-  if (!opts.ignoreHighest && fx('setGearValue').some(({ e }) => e.which === 'highestInHunt')) {
-    let top: GearScore | null = null;
-    for (const pid of dealerOrder(s, participants)) for (const g of totals.find((t) => t.player === pid)!.gear) if (!top || g.value > top.value) top = g;
-    if (top && top.value > 0) { top.value = 0; top.notes.push('highest in the hunt counts as 0'); }
-  }
-  // 6. Power, after effects on Power. Threshold effects first, then "highest counts as 0".
-  for (const { e } of powerFx) {
-    if (e.do !== 'setPower' || e.which === 'highest') continue;
-    for (const t of totals) if (typeof e.ifAtLeast !== 'number' || t.power >= e.ifAtLeast) t.power = e.value as number;
-  }
-  if (powerFx.some(({ e }) => e.do === 'setPower' && e.which === 'highest') && totals.length) {
-    const max = Math.max(...totals.map((t) => t.power));
-    const first = dealerOrder(s, totals.filter((t) => t.power === max).map((t) => t.player))[0];
-    totals.find((t) => t.player === first)!.power = 0;
-  }
-  for (const t of totals) t.total = t.gear.reduce((a, g) => a + g.value, 0) + t.flush + t.patterns + t.power;
-
-  const sum = totals.reduce((a, t) => a + t.total, 0);
-  const th = threat(s, participants.length);
-  return { totals, sum, threat: th, bounty: bounty(s), caught: sum >= th };
-}
-
-/**
- * Flush value: base + additions (min 0), times multipliers. Any "worth 0" beats everything.
- */
-export function flushValue(base: number, effects: Effect[]): number {
-  if (effects.some((e) => e.set === 0)) return 0;
-  let v = base;
-  for (const e of effects) if (typeof e.by === 'number') v += e.by;
-  v = Math.max(0, v);
-  for (const e of effects) if (typeof e.mul === 'number') v *= e.mul;
-  return v;
+export function bountyOf(monster: MonsterCard, traits: TraitCard[]) {
+  let b = monster.bounty;
+  for (const e of effects(traits)) if (e.do === 'bountyTimes') b *= e.by as number;
+  return b;
 }
