@@ -34,7 +34,7 @@ export interface PlayerView {
   hunt: null | {
     monster: { id: string; name: string; class: string; size: string; threat: number | null; bounty: number; abilityText: string };
     traits: ({ index: number; id: string; faceUp: boolean } | { index: number; id: null; faceUp: false })[];
-    round: number; currentBet: number; raisesThisRound: number; toAct: PlayerId | null;
+    round: number; currentBet: number; raisesThisRound: number; raisesThisHunt: number; toAct: PlayerId | null;
     myHand: string[]; myPlayed: string[]; myPick: string | null;
     deal: null | { kind: string; players: PlayerId[]; proposal: Record<PlayerId, number> | null; proposer: PlayerId | null; accepted: PlayerId[]; proposals: number; limit: number | null };
     agreed: { shares: Record<PlayerId, number>; players: PlayerId[] } | null;
@@ -88,7 +88,7 @@ export function viewFor(s: GameState, me: PlayerId): PlayerView {
     hunt: h && m ? {
       monster: { id: m.id, name: m.name, class: m.class, size: m.size, threat: hidden && !reveal ? null : m.threat, bounty: m.bounty, abilityText: m.abilityText },
       traits: h.traits.map((t, i) => (t.faceUp || peeks.includes(i + 1) ? { index: i + 1, id: t.id, faceUp: t.faceUp } : { index: i + 1, id: null, faceUp: false as const })),
-      round: h.round, currentBet: h.currentBet, raisesThisRound: h.raisesThisRound, toAct: h.toAct,
+      round: h.round, currentBet: h.currentBet, raisesThisRound: h.raisesThisRound, raisesThisHunt: h.raisesThisHunt, toAct: h.toAct,
       myHand: [...(h.hands[me] ?? [])], myPlayed: [...(h.played[me] ?? [])],
       myPick: (h.picks[me] ?? (h.pending[me] as string | undefined)) ?? null,
       deal: h.deal ? { kind: h.deal.kind, players: [...h.deal.players], proposal: h.deal.proposal && { ...h.deal.proposal }, proposer: h.deal.proposer, accepted: [...h.deal.accepted], proposals: h.deal.proposals, limit: Number.isFinite(h.deal.limit) ? h.deal.limit : null } : null,

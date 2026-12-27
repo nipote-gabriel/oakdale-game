@@ -108,7 +108,7 @@ The six steps in the rule book are applied exactly in order:
 - Retire is checked before Collapse.
 - **Ties:**
   - Retire goes to the richest.
-  - Collapse goes to the highest standing (cash − $25 per blame token).
+  - Collapse goes to the highest standing (cash − `blameCost` per blame token; $50 after tuning).
   - Then fewest blame tokens, then most hunters; then the win is shared.
 - **Between hunts:**
   - From the dealer's left, each player may recruit once and buy once, or pass.
@@ -130,3 +130,14 @@ Chosen by the designer after the first 5,000-game run (`docs/sim-milestone-1.txt
 - `blameCost` $25 → **$50**: the leader at the 4th escape won 81% of games.
 - **The Homeowners Association:** "Each player's highest gear card counts as 0" became "The single highest gear card in the hunt counts as 0". It had been caught only 12% of the time.
 - **Haunted Tote Bag:** its loose effect "restart with $20" would now be a penalty, so it became "restart with $15 more".
+
+## Milestone 2: solo play in the browser
+
+- **The engine runs in the browser** until the server exists (milestone 3). The interface reads only `viewFor('p1')` and `legalActions`, so it never sees the bots' hands, picks or the deck. Bots also decide from their own `viewFor`.
+- **The log is built from engine events.** Events carry public information only (choices and gear are announced when the engine reveals them), so they are safe to show.
+- **No turn timer for the human in solo.** `turnSeconds` will apply when the server runs the clock. The deal clocks (60 and 15 seconds) do run, and "Let the clock run out" ends one early.
+- **Bots take turns one at a time**, with a short pause so the table can be followed. They wait while a reveal, a roll or a hunt summary is on screen.
+- **Bots answer chat with canned lines** chosen from their traits. They don't read what you type; it's there for the table to lie with in multiplayer.
+- **Values shown on gear cards** are each card's value on its own with your hunter against what you can see (monster, face-up traits, everything on the loose). Effects that depend on the whole hand (flush, patterns, "highest card counts as 0") are left out of the card badges, and the flush is shown by highlighting. "Your total so far" scores the cards you have played, including those.
+- **The adjusted Threat** on the poster counts the face-up traits, loose effects, raises so far and the number of hunters still in. The printed Threat is shown under it when they differ.
+- **Saving:** the game saves to the browser after every action and resumes on reload.

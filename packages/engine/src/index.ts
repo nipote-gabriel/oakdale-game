@@ -1,5 +1,8 @@
 export { createGame, applyAction, applyActionInPlace, legalActions, playersToAct, evenSplit, canPeekNow, effective, currentPurse } from './engine.js';
 export { viewFor, type PlayerView } from './view.js';
+export { leaveLoss } from './engine.js';
+export { previewScore, previewThreat, previewBounty, gearValues, type PreviewInput } from './preview.js';
+export { botAct, randomTraits, type BotTraits, type BotMemory } from './bots.js';
 export { scoreHunt, flushValue, threat, bounty, type Breakdown, type HuntScore } from './scoring.js';
 export { effectiveConfig, sources, hitNumbers, forbidden } from './effects.js';
 export { config, CLASSES, SIZE_RANGES, CONFIG_KEYS, type Config } from './config.js';

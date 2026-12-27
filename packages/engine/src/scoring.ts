@@ -40,7 +40,7 @@ export function bounty(s: GameState): number {
   return Math.max(0, b);
 }
 
-export function scoreHunt(s: GameState, participants: PlayerId[]): HuntScore {
+export function scoreHunt(s: GameState, participants: PlayerId[], opts: { ignoreHighest?: boolean } = {}): HuntScore {
   const h = s.hunt!;
   const cfg = effectiveConfig(s);
   const monster = s.cards.monsters[h.monster];
@@ -75,7 +75,7 @@ export function scoreHunt(s: GameState, participants: PlayerId[]): HuntScore {
     // 3. Ignored gear counts as 0.
     for (const g of gear) if (ignores && g.suit === ignores) { g.value = 0; g.notes.push('ignored'); }
     // 4. Highest gear card counts as 0 (applied once, whatever the number of effects).
-    if (fx('setGearValue').some(({ e }) => e.which === 'highest') && gear.length) {
+    if (!opts.ignoreHighest && fx('setGearValue').some(({ e }) => e.which === 'highest') && gear.length) {
       const top = gear.reduce((a, b) => (b.value > a.value ? b : a));
       top.value = 0; top.notes.push('highest counts as 0');
     }
@@ -94,7 +94,7 @@ export function scoreHunt(s: GameState, participants: PlayerId[]): HuntScore {
 
   // 4b. "The single highest gear card in the hunt counts as 0": after each player's own, one card in all.
   // Ties go to the player closest to the dealer's left.
-  if (fx('setGearValue').some(({ e }) => e.which === 'highestInHunt')) {
+  if (!opts.ignoreHighest && fx('setGearValue').some(({ e }) => e.which === 'highestInHunt')) {
     let top: GearScore | null = null;
     for (const pid of dealerOrder(s, participants)) for (const g of totals.find((t) => t.player === pid)!.gear) if (!top || g.value > top.value) top = g;
     if (top && top.value > 0) { top.value = 0; top.notes.push('highest in the hunt counts as 0'); }

@@ -234,7 +234,7 @@ class Run {
       peeks: {}, deal: null, agreed: null, shootout: null, blame: null, hoard: [], outcome: null, lastSecond: false,
     };
     s.phase = 'PAY_IN';
-    this.emit('huntStart', { hunt: s.huntNo, dealer: s.players[s.dealer].id, loose: s.loose.map((l) => l.id) });
+    this.emit('huntStart', { hunt: s.huntNo, dealer: s.players[s.dealer].id, loose: s.loose.map((l) => l.id), cash: Object.fromEntries(s.players.map((p) => [p.id, p.cash])) });
     for (const p of s.players) if (!p.crew.length) this.drawHunters(p, 1); // safety: nobody plays without a hunter
     this.runTrigger('huntStart', {});
 
@@ -673,11 +673,7 @@ class Run {
         for (const e of fx) if (e.do === 'changeLeaveCash') cashMul *= e.mul as number;
         this.spend(p, res);
       }
-      const cash = this.p(p).cash;
-      let loss = r === 1 ? 0 : r === 2 ? Math.floor(cash / 2 / 5) * 5 : Math.max(0, cash - 10);
-      loss += cfg.leaveCost;
-      if (cashMul !== 1) loss = Math.floor((loss * cashMul) / 5) * 5;
-      if (free) loss = 0;
+      const loss = free ? 0 : leaveLoss(this.p(p).cash, r, cfg.leaveCost, cashMul);
       so.left[p] = { roll: r, cashLoss: loss, owesThing: !free };
       so.standing = so.standing.filter((q) => q !== p);
       this.emit('leave', { player: p, roll: r, cashLoss: loss, owesThing: !free });
@@ -983,7 +979,7 @@ class Run {
       this.move('bank', p.id, cfg.restartCash);
       this.emit('bust', { player: p.id, hunters: [...p.crew], cash: p.cash });
     }
-    this.emit('huntEnd', { hunt: h.no, outcome: h.outcome, monster: h.monster });
+    this.emit('huntEnd', { hunt: h.no, outcome: h.outcome, monster: h.monster, pot: s.pot, escapes: s.escapes, cash: Object.fromEntries(s.players.map((p) => [p.id, p.cash])) });
     s.huntsCompleted += 1;
     s.hunt = null;
     s.decks.traits = shuffle(s, Object.keys(s.cards.traits)); // all traits go back into their deck
@@ -1187,6 +1183,17 @@ class Run {
       }
     }
   }
+}
+
+/**
+ * Cash lost by leaving a shootout before roll `roll`: roll 1 free, roll 2 half
+ * (rounded down to $5), roll 3 all but $10; plus `extra`; times `mul` (rounded down to $5).
+ */
+export function leaveLoss(cash: number, roll: number, extra = 0, mul = 1): number {
+  let loss = roll === 1 ? 0 : roll === 2 ? Math.floor(cash / 2 / 5) * 5 : Math.max(0, cash - 10);
+  loss += extra;
+  if (mul !== 1) loss = Math.floor((loss * mul) / 5) * 5;
+  return Math.min(loss, cash);
 }
 
 /** The third trait exists, is still face down, no deal has been accepted and no shootout has begun. */
