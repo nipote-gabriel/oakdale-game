@@ -92,6 +92,13 @@ export function scoreHunt(s: GameState, participants: PlayerId[]): HuntScore {
     return { player: p, hunter: hunter.id, gear, isFlush, flush, patterns, power: hunter.power, total: 0 };
   });
 
+  // 4b. "The single highest gear card in the hunt counts as 0": after each player's own, one card in all.
+  // Ties go to the player closest to the dealer's left.
+  if (fx('setGearValue').some(({ e }) => e.which === 'highestInHunt')) {
+    let top: GearScore | null = null;
+    for (const pid of dealerOrder(s, participants)) for (const g of totals.find((t) => t.player === pid)!.gear) if (!top || g.value > top.value) top = g;
+    if (top && top.value > 0) { top.value = 0; top.notes.push('highest in the hunt counts as 0'); }
+  }
   // 6. Power, after effects on Power. Threshold effects first, then "highest counts as 0".
   for (const { e } of powerFx) {
     if (e.do !== 'setPower' || e.which === 'highest') continue;

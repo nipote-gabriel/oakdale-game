@@ -1,9 +1,9 @@
 /** Every tuning value. A room may override any of them. */
 export const config = {
-  startingCash: 50, retireAt: 200, collapseAt: 6, blameCost: 25,
+  startingCash: 50, retireAt: 200, collapseAt: 6, blameCost: 50,
   ante: 5, smallBlind: 5, bigBlind: 10, maxBlindDoublings: 1, maxRaisesPerRound: 3,
   handSize: 5, matchBonus: 1, weaknessBonus: 2, flushBonus: 6,
-  huntersDealt: 3, huntersKept: 2, maxCrew: 3, recruitCost: 15, restartCash: 10,
+  huntersDealt: 3, huntersKept: 2, maxCrew: 3, recruitCost: 15, restartCash: 25,
   marketSize: 3, resourceCost: 10, maxResources: 2,
   shootoutRolls: 3, thingCashValue: 25,
   dealSeconds: 60, lastSecondDealSeconds: 15, turnSeconds: 30,

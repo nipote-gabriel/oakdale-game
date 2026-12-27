@@ -85,7 +85,7 @@ describe('3. two hunters who hit each other both die', () => {
 });
 
 describe('4 and 6. after roll 3 everyone still standing dies; bust players restart', () => {
-  it('kills everyone standing even with Armor and a Potion, and they go bust with 1 hunter, nothing and $10', () => {
+  it('kills everyone standing even with Armor and a Potion, and they go bust with 1 hunter, nothing and the restart cash', () => {
     const s = game({
       crews: { p1: [BLANK, hunter('old-reliable')], p2: [BLANK2], p3: [BLANK3] },
       resources: { p1: [resource('potion')], p2: [resource('potion')] },
@@ -102,7 +102,7 @@ describe('4 and 6. after roll 3 everyone still standing dies; bust players resta
       const p = P(s, id);
       expect(p.crew).toHaveLength(1);
       expect(p.resources).toEqual([]);
-      expect(p.cash).toBe(10);
+      expect(p.cash).toBe(s.baseConfig.restartCash);
       expect(p.busts).toBe(1);
     }
   });
@@ -229,8 +229,8 @@ describe('9. scoring order', () => {
     expect(r2.totals[0].flush).toBe(12);
   });
   it('replace, then bonuses, then ignored, then highest-to-0 once, then flush and patterns, then Power', () => {
-    // Picky turns 7s into 0 before the match bonus; Jammed and HOA together zero only one card.
-    const r = score.of({ monster: 'the-homeowners-association', traits: ['picky', 'jammed', 'straight-shooter'], picks: { p1: 'old-reliable' }, played: { p1: [gear('blade', 5), gear('blade', 6), gear('blade', 7)] } });
+    // Picky turns 7s into 0 before the weakness bonus; Jammed zeroes the highest card once.
+    const r = score.of({ monster: 'the-open-mic', traits: ['picky', 'jammed', 'straight-shooter'], picks: { p1: 'old-reliable' }, played: { p1: [gear('blade', 5), gear('blade', 6), gear('blade', 7)] } });
     const t = r.totals[0];
     // Freak: weak to Blade (+2), ignores Pulse. 5→8, 6→9, 7→0→3. Highest (9) → 0 once.
     expect(t.gear.map((g) => g.value)).toEqual([8, 0, 3]);

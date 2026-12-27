@@ -30,7 +30,7 @@ export const ACTIONS = {
   changeBounty: { triggers: ['always'], where: 'scoring.bounty', settings: z.object({ by: num }) },
   setGearValue: {
     triggers: ['scoreGear'], where: 'scoring.totals',
-    settings: z.object({ numbers: z.array(z.number().int()).optional(), which: z.literal('highest').optional(), value: num }),
+    settings: z.object({ numbers: z.array(z.number().int()).optional(), which: z.enum(['highest', 'highestInHunt']).optional(), value: num }),
   },
   addGearValue: { triggers: ['scoreGear'], where: 'scoring.totals', settings: z.object({ suit: z.enum(['blade', 'pulse', 'net', 'hack']).optional(), by: num }) },
   setPower: { triggers: ['scorePower'], where: 'scoring.totals', settings: z.object({ ifAtLeast: num.optional(), which: z.literal('highest').optional(), value: num }) },

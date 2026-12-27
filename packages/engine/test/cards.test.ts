@@ -78,7 +78,7 @@ loose[M('smart-fridge-prime')] = () => {
 ability[M('haunted-tote-bag')] = () => { expect(game({}).cards.monsters[M('haunted-tote-bag')].effects).toEqual([]); };
 loose[M('haunted-tote-bag')] = () => {
   const s = everyoneDies({ loose: [M('haunted-tote-bag')] });
-  for (const p of s.players) expect(p.cash).toBe(20);
+  for (const p of s.players) expect(p.cash).toBe(s.baseConfig.restartCash + 15);
 };
 ability[M('the-reply-guy')] = () => { expect(game({}).cards.monsters[M('the-reply-guy')].effects).toEqual([]); };
 loose[M('the-reply-guy')] = () => {
@@ -174,7 +174,7 @@ ability[M('terms-and-conditions')] = () => {
   for (let i = 0; i < 3; i++) act(s, { type: 'proposeSplit', player: 'p1', shares: split });
   expect(() => act(s, { type: 'proposeSplit', player: 'p2', shares: split })).toThrow(IllegalAction);
 };
-loose[M('terms-and-conditions')] = () => { expect(cfgLoose('terms-and-conditions').blameCost).toBe(35); };
+loose[M('terms-and-conditions')] = () => { expect(cfgLoose('terms-and-conditions').blameCost).toBe(60); };
 ability[M('mother-goose-9')] = bite('mother-goose-9');
 loose[M('mother-goose-9')] = () => {
   const s = game({ loose: [M('mother-goose-9')], hands: {} });
@@ -248,8 +248,12 @@ loose[M('the-moth-dealership')] = () => {
   expect(bounty(s)).toBe(bounty(game({ monsters: [M('toast-drone')] })) - 10);
 };
 ability[M('the-homeowners-association')] = () => {
-  const r = score.of({ monster: 'the-homeowners-association', traits: [], picks: { p1: 'old-reliable' }, played: { p1: [gear('net', 4), gear('net', 6)] } });
-  expect(r.totals[0].gear.map((g) => g.value)).toEqual([4, 0]);
+  // One card in the whole hunt: p2's 7 (the highest), not p1's 6.
+  const r = score.of({ monster: 'the-homeowners-association', traits: [], picks: { p1: 'old-reliable', p2: 'old-reliable' }, played: { p1: [gear('net', 4), gear('net', 6)], p2: [gear('net', 7), gear('net', 5)] } });
+  expect(r.totals.map((t) => t.gear.map((g) => g.value))).toEqual([[4, 6], [0, 5]]);
+  // A tie goes to the player closest to the dealer's left (p1, as the last seat deals).
+  const tie = score.of({ monster: 'the-homeowners-association', traits: [], picks: { p1: 'old-reliable', p2: 'old-reliable' }, played: { p1: [gear('net', 6)], p2: [gear('hack', 6)] } });
+  expect(tie.totals.map((t) => t.gear[0].value)).toEqual([0, 6]);
 };
 loose[M('the-homeowners-association')] = () => {
   const s = game({ loose: [M('the-homeowners-association')], crews: { p1: [BLANK, H('old-reliable'), H('quickdraw')], p2: [BLANK2], p3: [BLANK3] } });

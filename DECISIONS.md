@@ -52,7 +52,7 @@ The six steps in the rule book are applied exactly in order:
 1. **Replace values by number** (Picky, Underdog).
 2. **Bonuses:** suit match, weakness (× multipliers, then + additions), and `addGearValue`.
 3. **Ignored suits count as 0.**
-4. **"Highest gear card counts as 0"** applies once per player, even if two effects say it (Jammed and the HOA).
+4. **"Each player's highest gear card counts as 0"** (Jammed) applies once per player. Then **"the single highest gear card in the hunt counts as 0"** (the HOA) zeroes one card among everyone's. A tie goes to the player closest to the dealer's left.
 5. **Flush:**
    - Base + additions, floored at 0, then × multipliers. Any "worth 0" beats everything (No Signal beats Suited Up).
    - A flush and patterns check printed suits and numbers, so an ignored card still counts toward a flush.
@@ -121,3 +121,12 @@ The six steps in the rule book are applied exactly in order:
   - If the monster deck runs out, the caught monsters are reshuffled. If there are none, the game ends ("exhausted") and is scored like Collapse. This hasn't happened in simulation.
   - Gear is dealt one card at a time around the table and stops if the deck runs out (possible with 5 players and The Last Mall loose).
 - **Resources are public.** `viewFor` hides other players' gear, picks and choices until they are revealed, face-down traits, the deck order, the seed and a hidden Threat. Cash, crews, resources and blame are visible to all.
+
+## Tuning changes after the first simulation
+
+Chosen by the designer after the first 5,000-game run (`docs/sim-milestone-1.txt`). The run after these changes is in `docs/sim-milestone-1-tuned.txt`.
+
+- `restartCash` $10 → **$25**: a $10 restart went straight into the ante and blinds.
+- `blameCost` $25 → **$50**: the leader at the 4th escape won 81% of games.
+- **The Homeowners Association:** "Each player's highest gear card counts as 0" became "The single highest gear card in the hunt counts as 0". It had been caught only 12% of the time.
+- **Haunted Tote Bag:** its loose effect "restart with $20" would now be a penalty, so it became "restart with $15 more".
