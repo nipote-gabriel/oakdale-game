@@ -1,0 +1,439 @@
+[
+  {
+    "id": "one.hunter.quickdraw",
+    "set": "one",
+    "name": "Quickdraw",
+    "suit": "blade",
+    "power": 6,
+    "hits": [
+      [
+        6,
+        7,
+        8
+      ],
+      [
+        2
+      ],
+      [
+        2
+      ]
+    ],
+    "rulesText": "None",
+    "ability": []
+  },
+  {
+    "id": "one.hunter.slow-burn",
+    "set": "one",
+    "name": "Slow Burn",
+    "suit": "net",
+    "power": 7,
+    "hits": [
+      [
+        12
+      ],
+      [
+        8
+      ],
+      [
+        6,
+        7,
+        8
+      ]
+    ],
+    "rulesText": "None",
+    "ability": []
+  },
+  {
+    "id": "one.hunter.the-coward",
+    "set": "one",
+    "name": "The Coward",
+    "suit": "net",
+    "power": 4,
+    "hits": [
+      [
+        5
+      ],
+      [
+        5
+      ],
+      [
+        5
+      ]
+    ],
+    "rulesText": "Leaving before roll 2 costs nothing, and the winner takes nothing from you.",
+    "ability": [
+      {
+        "on": "leave",
+        "do": "freeLeave",
+        "upToRoll": 2
+      }
+    ]
+  },
+  {
+    "id": "one.hunter.dead-man-s-switch",
+    "set": "one",
+    "name": "Dead Man's Switch",
+    "suit": "hack",
+    "power": 5,
+    "hits": [
+      [
+        4
+      ],
+      [
+        4
+      ],
+      [
+        4
+      ]
+    ],
+    "rulesText": "If he's shot dead, everyone who hit him dies too.",
+    "ability": [
+      {
+        "on": "killed",
+        "do": "killHunter",
+        "who": "hitters"
+      }
+    ]
+  },
+  {
+    "id": "one.hunter.big-rhonda",
+    "set": "one",
+    "name": "Big Rhonda",
+    "suit": "blade",
+    "power": 12,
+    "hits": [
+      [
+        12
+      ],
+      [
+        12
+      ],
+      [
+        12
+      ]
+    ],
+    "rulesText": "None",
+    "ability": []
+  },
+  {
+    "id": "one.hunter.lucky-seven",
+    "set": "one",
+    "name": "Lucky Seven",
+    "suit": "pulse",
+    "power": 3,
+    "hits": [
+      [
+        7
+      ],
+      [
+        7
+      ],
+      [
+        7
+      ]
+    ],
+    "rulesText": "None",
+    "ability": []
+  },
+  {
+    "id": "one.hunter.the-accountant",
+    "set": "one",
+    "name": "The Accountant",
+    "suit": "hack",
+    "power": 8,
+    "hits": [
+      [
+        9
+      ],
+      [
+        9
+      ],
+      [
+        9
+      ]
+    ],
+    "rulesText": "Look at the third trait when the deal step starts. You may lie about it.",
+    "ability": [
+      {
+        "on": "dealStart",
+        "do": "peekTrait",
+        "index": 3
+      }
+    ]
+  },
+  {
+    "id": "one.hunter.doc-halfway",
+    "set": "one",
+    "name": "Doc Halfway",
+    "suit": "pulse",
+    "power": 6,
+    "hits": [
+      [
+        10
+      ],
+      [
+        5
+      ],
+      [
+        10
+      ]
+    ],
+    "rulesText": "The first time he's hit each shootout, roll two dice. On 7 or more, he lives.",
+    "ability": [
+      {
+        "on": "hit",
+        "do": "preventKill",
+        "ifRollAtLeast": 7,
+        "oncePerShootout": true
+      }
+    ]
+  },
+  {
+    "id": "one.hunter.loop-and-lou",
+    "set": "one",
+    "name": "Loop and Lou",
+    "suit": "net",
+    "power": 5,
+    "hits": [
+      [
+        5,
+        9
+      ],
+      [
+        5,
+        9
+      ],
+      [
+        5,
+        9
+      ]
+    ],
+    "rulesText": "None",
+    "ability": []
+  },
+  {
+    "id": "one.hunter.auntie-static",
+    "set": "one",
+    "name": "Auntie Static",
+    "suit": "pulse",
+    "power": 9,
+    "hits": [
+      [
+        3
+      ],
+      [
+        3
+      ],
+      [
+        11
+      ]
+    ],
+    "rulesText": "Her flushes are worth 4 more.",
+    "ability": [
+      {
+        "on": "scoreGear",
+        "do": "changeFlush",
+        "by": 4,
+        "who": "self"
+      }
+    ]
+  },
+  {
+    "id": "one.hunter.snake-eyes",
+    "set": "one",
+    "name": "Snake Eyes",
+    "suit": "blade",
+    "power": 2,
+    "hits": [
+      [
+        2
+      ],
+      [
+        2
+      ],
+      [
+        2
+      ]
+    ],
+    "rulesText": "A hit kills every other hunter in the shootout.",
+    "ability": [
+      {
+        "on": "scoredHit",
+        "do": "killHunter",
+        "who": "allOthers"
+      }
+    ]
+  },
+  {
+    "id": "one.hunter.bad-credit-benny",
+    "set": "one",
+    "name": "Bad Credit Benny",
+    "suit": "hack",
+    "power": 4,
+    "hits": [
+      [
+        8
+      ],
+      [
+        8
+      ],
+      [
+        8
+      ]
+    ],
+    "rulesText": "While he's in your crew, you don't pay the ante. You still pay blinds.",
+    "ability": [
+      {
+        "on": "always",
+        "do": "waive",
+        "what": "ante",
+        "scope": "crew"
+      }
+    ]
+  },
+  {
+    "id": "one.hunter.the-union-rep",
+    "set": "one",
+    "name": "The Union Rep",
+    "suit": "net",
+    "power": 7,
+    "hits": [
+      [
+        4
+      ],
+      [
+        10
+      ],
+      [
+        4
+      ]
+    ],
+    "rulesText": "When a deal pays out to you, take $5 extra from the bank.",
+    "ability": [
+      {
+        "on": "caught",
+        "do": "gainCash",
+        "who": "self",
+        "amount": 5,
+        "ifPaid": true
+      }
+    ]
+  },
+  {
+    "id": "one.hunter.mercy-protocol",
+    "set": "one",
+    "name": "Mercy Protocol",
+    "suit": "pulse",
+    "power": 10,
+    "hits": [
+      [],
+      [
+        6
+      ],
+      [
+        6
+      ]
+    ],
+    "rulesText": "None",
+    "ability": []
+  },
+  {
+    "id": "one.hunter.old-reliable",
+    "set": "one",
+    "name": "Old Reliable",
+    "suit": "blade",
+    "power": 8,
+    "hits": [
+      [
+        6
+      ],
+      [
+        6
+      ],
+      [
+        6
+      ]
+    ],
+    "rulesText": "None",
+    "ability": []
+  },
+  {
+    "id": "one.hunter.the-temp",
+    "set": "one",
+    "name": "The Temp",
+    "suit": "hack",
+    "power": 3,
+    "hits": [
+      [
+        9
+      ],
+      [
+        8
+      ],
+      [
+        7
+      ]
+    ],
+    "rulesText": "If you go bust in a hunt where you used The Temp, draw 2 hunters instead of 1.",
+    "ability": [
+      {
+        "on": "bust",
+        "do": "drawHunter",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "one.hunter.ghost-signal",
+    "set": "one",
+    "name": "Ghost Signal",
+    "suit": "hack",
+    "power": 6,
+    "hits": [
+      [
+        3
+      ],
+      [
+        3
+      ],
+      [
+        3
+      ]
+    ],
+    "rulesText": "Can't be targeted on roll 1.",
+    "ability": [
+      {
+        "on": "always",
+        "do": "forbid",
+        "what": "target",
+        "roll": 1
+      }
+    ]
+  },
+  {
+    "id": "one.hunter.judge-ninety",
+    "set": "one",
+    "name": "Judge Ninety",
+    "suit": "net",
+    "power": 11,
+    "hits": [
+      [
+        10
+      ],
+      [
+        4
+      ],
+      [
+        10
+      ]
+    ],
+    "rulesText": "You can't be blamed. If you would be, nobody is.",
+    "ability": [
+      {
+        "on": "blamed",
+        "do": "redirectBlame",
+        "to": "nobody"
+      }
+    ]
+  }
+]

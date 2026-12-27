@@ -1,0 +1,217 @@
+[
+  {
+    "id": "one.trait.overgrown",
+    "set": "one",
+    "name": "Overgrown",
+    "rulesText": "Threat +8.",
+    "effects": [
+      {
+        "on": "scoreThreat",
+        "do": "changeThreat",
+        "by": 8
+      }
+    ]
+  },
+  {
+    "id": "one.trait.limping",
+    "set": "one",
+    "name": "Limping",
+    "rulesText": "Threat \u22128.",
+    "effects": [
+      {
+        "on": "scoreThreat",
+        "do": "changeThreat",
+        "by": -8
+      }
+    ]
+  },
+  {
+    "id": "one.trait.crowd-shy",
+    "set": "one",
+    "name": "Crowd Shy",
+    "rulesText": "Threat +5 for each hunter beyond the second.",
+    "effects": [
+      {
+        "on": "scoreThreat",
+        "do": "changeThreat",
+        "by": 5,
+        "perHunterBeyond": 2
+      }
+    ]
+  },
+  {
+    "id": "one.trait.pricey",
+    "set": "one",
+    "name": "Pricey",
+    "rulesText": "Bounty +$20.",
+    "effects": [
+      {
+        "on": "always",
+        "do": "changeBounty",
+        "by": 20
+      }
+    ]
+  },
+  {
+    "id": "one.trait.marked-down",
+    "set": "one",
+    "name": "Marked Down",
+    "rulesText": "Bounty \u2212$10.",
+    "effects": [
+      {
+        "on": "always",
+        "do": "changeBounty",
+        "by": -10
+      }
+    ]
+  },
+  {
+    "id": "one.trait.picky",
+    "set": "one",
+    "name": "Picky",
+    "rulesText": "7s count as 0 before bonuses.",
+    "effects": [
+      {
+        "on": "scoreGear",
+        "do": "setGearValue",
+        "numbers": [
+          7
+        ],
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "one.trait.underdog",
+    "set": "one",
+    "name": "Underdog",
+    "rulesText": "1s and 2s count as 5.",
+    "effects": [
+      {
+        "on": "scoreGear",
+        "do": "setGearValue",
+        "numbers": [
+          1,
+          2
+        ],
+        "value": 5
+      }
+    ]
+  },
+  {
+    "id": "one.trait.camera-shy",
+    "set": "one",
+    "name": "Camera Shy",
+    "rulesText": "The highest Power in the hunt counts as 0. If tied, only one does.",
+    "effects": [
+      {
+        "on": "scorePower",
+        "do": "setPower",
+        "which": "highest",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "one.trait.jammed",
+    "set": "one",
+    "name": "Jammed",
+    "rulesText": "Each player's highest gear card counts as 0.",
+    "effects": [
+      {
+        "on": "scoreGear",
+        "do": "setGearValue",
+        "which": "highest",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "one.trait.color-blind",
+    "set": "one",
+    "name": "Color Blind",
+    "rulesText": "This monster has no weakness and ignores nothing.",
+    "effects": [
+      {
+        "on": "scoreGear",
+        "do": "clearClass",
+        "weakness": true,
+        "ignores": true
+      }
+    ]
+  },
+  {
+    "id": "one.trait.thin-skinned",
+    "set": "one",
+    "name": "Thin Skinned",
+    "rulesText": "Its weakness bonus is doubled.",
+    "effects": [
+      {
+        "on": "scoreGear",
+        "do": "changeWeakness",
+        "mul": 2
+      }
+    ]
+  },
+  {
+    "id": "one.trait.suited-up",
+    "set": "one",
+    "name": "Suited Up",
+    "rulesText": "Flushes are worth double.",
+    "effects": [
+      {
+        "on": "scoreGear",
+        "do": "changeFlush",
+        "mul": 2
+      }
+    ]
+  },
+  {
+    "id": "one.trait.no-signal",
+    "set": "one",
+    "name": "No Signal",
+    "rulesText": "Flushes are worth 0.",
+    "effects": [
+      {
+        "on": "scoreGear",
+        "do": "changeFlush",
+        "set": 0
+      }
+    ]
+  },
+  {
+    "id": "one.trait.straight-shooter",
+    "set": "one",
+    "name": "Straight Shooter",
+    "rulesText": "A player whose 3 gear cards are in sequence adds 8.",
+    "effects": [
+      {
+        "on": "scoreGear",
+        "do": "patternBonus",
+        "pattern": "sequence",
+        "by": 8
+      }
+    ]
+  },
+  {
+    "id": "one.trait.double-vision",
+    "set": "one",
+    "name": "Double Vision",
+    "rulesText": "A player with 2 or more gear cards of the same number adds 5.",
+    "effects": [
+      {
+        "on": "scoreGear",
+        "do": "patternBonus",
+        "pattern": "pair",
+        "by": 5
+      }
+    ]
+  },
+  {
+    "id": "one.trait.exactly-what-it-looks-like",
+    "set": "one",
+    "name": "Exactly What It Looks Like",
+    "rulesText": "No effect.",
+    "effects": []
+  }
+]

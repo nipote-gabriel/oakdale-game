@@ -1,0 +1,22 @@
+{
+  "name": "one-last-job",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "cards:check": "tsx packages/engine/src/tools/cards-check.ts",
+    "cards:test": "tsx packages/engine/src/tools/cards-test.ts",
+    "sim": "tsx packages/engine/src/tools/sim.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
+  }
+}

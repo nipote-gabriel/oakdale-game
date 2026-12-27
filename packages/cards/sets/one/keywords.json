@@ -1,0 +1,27 @@
+[
+  {
+    "id": "bite",
+    "name": "Bite",
+    "rulesText": "If a deal is agreed but the total falls short, the hunter who added the least dies. If tied, all tied hunters die.",
+    "effects": [
+      {
+        "on": "fellShort",
+        "do": "killHunter",
+        "who": "leastContributor"
+      }
+    ]
+  },
+  {
+    "id": "hoard",
+    "name": "Hoard",
+    "rulesText": "If it's caught, everyone paid by the deal also takes a random resource. If they already hold 2, they may swap one.",
+    "effects": [
+      {
+        "on": "caught",
+        "do": "gainResource",
+        "who": "paid",
+        "count": 1
+      }
+    ]
+  }
+]

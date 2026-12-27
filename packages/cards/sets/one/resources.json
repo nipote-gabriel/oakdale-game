@@ -1,0 +1,95 @@
+[
+  {
+    "id": "one.resource.potion",
+    "set": "one",
+    "name": "Potion",
+    "uses": 1,
+    "copies": 4,
+    "when": "When you're hit in a shootout",
+    "rulesText": "You survive that hit.",
+    "effects": [
+      {
+        "on": "hit",
+        "do": "preventKill"
+      }
+    ]
+  },
+  {
+    "id": "one.resource.smoke-bomb",
+    "set": "one",
+    "name": "Smoke Bomb",
+    "uses": 1,
+    "copies": 4,
+    "when": "When you leave a shootout",
+    "rulesText": "Leaving costs you nothing, and the winner takes nothing from you.",
+    "effects": [
+      {
+        "on": "leave",
+        "do": "freeLeave"
+      }
+    ]
+  },
+  {
+    "id": "one.resource.scanner",
+    "set": "one",
+    "name": "Scanner",
+    "uses": 1,
+    "copies": 4,
+    "when": "Any time before the deal is accepted",
+    "rulesText": "Look at the third trait.",
+    "effects": [
+      {
+        "on": "manual",
+        "do": "peekTrait",
+        "index": 3
+      }
+    ]
+  },
+  {
+    "id": "one.resource.getaway-car",
+    "set": "one",
+    "name": "Getaway Car",
+    "uses": 3,
+    "copies": 4,
+    "when": "When you leave a shootout",
+    "rulesText": "You lose half as much cash. You still lose one thing.",
+    "effects": [
+      {
+        "on": "leave",
+        "do": "changeLeaveCash",
+        "mul": 0.5
+      }
+    ]
+  },
+  {
+    "id": "one.resource.loaded-dice",
+    "set": "one",
+    "name": "Loaded Dice",
+    "uses": 1,
+    "copies": 4,
+    "when": "After you roll in a shootout",
+    "rulesText": "Roll again and use the new total.",
+    "effects": [
+      {
+        "on": "rolled",
+        "do": "reroll"
+      }
+    ]
+  },
+  {
+    "id": "one.resource.scapegoat",
+    "set": "one",
+    "name": "Scapegoat",
+    "uses": 1,
+    "copies": 4,
+    "when": "When you would be blamed",
+    "rulesText": "Choose another player who was in the deal step. They are blamed instead.",
+    "effects": [
+      {
+        "on": "blamed",
+        "do": "redirectBlame",
+        "to": "chosen"
+      }
+    ]
+  }
+]

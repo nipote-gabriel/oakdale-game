@@ -1,0 +1,201 @@
+{
+  "id": "test",
+  "name": "Test Set (JSON only)",
+  "version": 1,
+  "gear": [],
+  "hunters": [
+    {
+      "id": "test.hunter.sure-shot",
+      "set": "test",
+      "name": "Sure Shot",
+      "suit": "blade",
+      "power": 5,
+      "hits": [
+        [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ]
+      ],
+      "rulesText": "None",
+      "ability": []
+    },
+    {
+      "id": "test.hunter.sure-shot-two",
+      "set": "test",
+      "name": "Sure Shot Two",
+      "suit": "pulse",
+      "power": 5,
+      "hits": [
+        [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ]
+      ],
+      "rulesText": "None",
+      "ability": []
+    },
+    {
+      "id": "test.hunter.blank",
+      "set": "test",
+      "name": "Blank",
+      "suit": "net",
+      "power": 5,
+      "hits": [
+        [],
+        [],
+        []
+      ],
+      "rulesText": "None",
+      "ability": []
+    },
+    {
+      "id": "test.hunter.blank-two",
+      "set": "test",
+      "name": "Blank Two",
+      "suit": "hack",
+      "power": 5,
+      "hits": [
+        [],
+        [],
+        []
+      ],
+      "rulesText": "None",
+      "ability": []
+    },
+    {
+      "id": "test.hunter.blank-three",
+      "set": "test",
+      "name": "Blank Three",
+      "suit": "blade",
+      "power": 5,
+      "hits": [
+        [],
+        [],
+        []
+      ],
+      "rulesText": "None",
+      "ability": []
+    }
+  ],
+  "monsters": [
+    {
+      "id": "test.monster.glitter-bomb",
+      "set": "test",
+      "name": "Glitter Bomb",
+      "class": "freak",
+      "size": "small",
+      "threat": 20,
+      "bounty": 20,
+      "flavor": "Nobody has ever fully cleaned up after it.",
+      "keywords": [
+        "hoard"
+      ],
+      "abilityText": "When it's caught, every player gets $7. Hoard.",
+      "ability": [
+        {
+          "on": "caught",
+          "do": "gainCash",
+          "who": "all",
+          "amount": 7
+        }
+      ],
+      "looseText": "The ante is $2 higher.",
+      "loose": [
+        {
+          "on": "always",
+          "do": "changeConfig",
+          "key": "ante",
+          "by": 2
+        }
+      ]
+    }
+  ],
+  "traits": [
+    {
+      "id": "test.trait.glittery",
+      "set": "test",
+      "name": "Glittery",
+      "rulesText": "Pulse gear is worth 3 more.",
+      "effects": [
+        {
+          "on": "scoreGear",
+          "do": "addGearValue",
+          "suit": "pulse",
+          "by": 3
+        }
+      ]
+    }
+  ],
+  "resources": [],
+  "keywords": []
+}
