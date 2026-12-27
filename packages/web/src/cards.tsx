@@ -43,12 +43,12 @@ export function HunterCard({ cards, id, onClick, selected, small, owner }: { car
   );
 }
 
-export function GearCard({ cards, id, value, onClick, selected, flush, faceDown }: { cards: Catalog; id: string; value?: number; onClick?: () => void; selected?: boolean; flush?: boolean; faceDown?: boolean }) {
+export function GearCard({ cards, id, value, onClick, selected, flush, faceDown, mini }: { cards: Catalog; id: string; value?: number; onClick?: () => void; selected?: boolean; flush?: boolean; faceDown?: boolean; mini?: boolean }) {
   if (faceDown) return <div className="gear back" aria-label="face-down gear card" />;
   const g = cards.gear[id];
   const Tag = onClick ? 'button' : 'div';
   return (
-    <Tag className={`gear${selected ? ' selected' : ''}${flush ? ' flush' : ''}`} onClick={onClick} style={{ ['--suit' as string]: SUIT_COLOR[g.suit] }}
+    <Tag className={`gear${selected ? ' selected' : ''}${flush ? ' flush' : ''}${mini ? ' mini' : ''}`} onClick={onClick} style={{ ['--suit' as string]: SUIT_COLOR[g.suit] }}
       aria-label={`${SUIT_NAMES[g.suit]} ${g.number}${value !== undefined ? `, counts as ${value}` : ''}`} title={g.shootout ? SHOOTOUT_TEXT[g.shootout] : undefined}>
       <span className="num">{g.number}</span>
       <SuitIcon suit={g.suit} size={22} />
