@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Score } from '@olj/engine';
 import { ME, type Moment } from './local';
 import { money } from './text';
-import { GearCard } from './cards';
+import { GearCard, HunterCard } from './cards';
 import { Standings, type Ctx } from './App';
 
 /** The end of a hand: every hand flips, scores count up, the winner takes the chips. */
@@ -26,7 +26,7 @@ export function ResultScreen({ ctx, m }: { ctx: Ctx; m: Moment }) {
         <div className="sheet result">
           <p className="kicker">{mon.name}</p>
           <h2>{p === ME ? 'Everyone folded. You take it.' : `Everyone else folded. ${T.name(p)} takes it.`}</h2>
-          <p className="big-win">+{money((e.pot as number) + (e.bounty as number))} <small>pot {money(e.pot as number)} + bounty {money(e.bounty as number)}</small></p>
+          <p className="big-win">+{money((e.pot as number) + (e.bounty as number) + ((e.extra as number) ?? 0))} <small>pot {money(e.pot as number)} + bounty {money(e.bounty as number)}{e.extra ? ` + ${money(e.extra as number)} The Union Rep` : ''}</small></p>
           <p className="muted">Cards stay hidden when nobody else is left.</p>
           <div className="row end"><button className="btn hot big" onClick={() => game.dismissMoment()}>Next hunt</button></div>
         </div>
@@ -51,7 +51,7 @@ export function ResultScreen({ ctx, m }: { ctx: Ctx; m: Moment }) {
             const win = done && winners.includes(p);
             return (
               <div key={p} className={`res-row${win ? ' win' : ''}${p === ME ? ' me' : ''}`}>
-                <b className="res-name">{T.name(p)}</b>
+                <b className="res-name">{T.name(p)}{(e.hunters as Record<string, string> | undefined)?.[p] && <small>{cards.hunters[(e.hunters as Record<string, string>)[p]].name}</small>}</b>
                 <div className="hole small">{hands[p].map((g, i) => <GearCard key={g} cards={cards} id={g} value={sc.cards[i].value} size="small" />)}</div>
                 <div className="res-bar"><i style={{ width: `${Math.min(100, (100 * shown) / Math.max(threat, 1) * 0.8)}%` }} className={shown >= threat ? 'made' : ''} /><span className="threat-mark" style={{ left: '80%' }} /></div>
                 <b className="res-score">{shown}</b>
@@ -89,6 +89,21 @@ export function GameOver({ ctx, onNew }: { ctx: Ctx; onNew: () => void }) {
         {!over && <p>You went bust with {v.hunts - v.huntNo + 1} hunts to go. {me.cash === 0 ? '' : ''}</p>}
         <Standings ctx={ctx} />
         <div className="row end"><button className="btn hot big" onClick={onNew}>New game</button></div>
+      </div>
+    </div>
+  );
+}
+
+/** The start of the game: you're dealt 2 hunters and keep 1. */
+export function PickHunter({ ctx }: { ctx: Ctx }) {
+  const { v, cards, act } = ctx;
+  return (
+    <div className="overlay">
+      <div className="sheet pick">
+        <p className="kicker">Before the first hunt</p>
+        <h2>Pick your hunter</h2>
+        <p className="muted">Your hunter plays with you all game. Its Power is added to every hand, cards in its suit get +1, and most have an ability. Everyone picks in secret.</p>
+        <div className="pick-row">{v.myOffered.map((h) => <HunterCard key={h} cards={cards} id={h} onPick={() => act({ type: 'pickHunter', player: ME, hunter: h })} />)}</div>
       </div>
     </div>
   );

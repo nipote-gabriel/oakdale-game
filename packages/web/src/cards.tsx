@@ -38,7 +38,8 @@ export function MonsterCard({ cards, id, threat, bounty, onClick }: { cards: Cat
   );
 }
 
-export function TraitCard({ cards, id, index }: { cards: Catalog; id: string | null; index: number }) {
+export function TraitCard({ cards, id, index, peek }: { cards: Catalog; id: string | null; index: number; peek?: string | null }) {
+  if (!id && peek) return <div className="tcard empty peek"><small>Trait {index} · only you can see this</small><b>{cards.traits[peek].name}</b><span>{cards.traits[peek].rulesText}</span></div>;
   if (!id) return <div className="tcard empty"><small>Trait {index}</small><span>Flips after bid {index}</span></div>;
   const t = cards.traits[id];
   return <div className="tcard flip"><small>Trait {index}</small><b>{t.name}</b><span>{t.rulesText}</span></div>;
@@ -57,4 +58,23 @@ export function MonsterDetail({ cards, id }: { cards: Catalog; id: string }) {
       <p>Printed Threat {m.threat}, bounty {money(m.bounty)}. Catch it with the best hand at or above the Threat.</p>
     </article>
   );
+}
+
+/** A hunter: suit, Power and ability. `size` full for picking, tab for your tray. */
+export function HunterCard({ cards, id, size = 'full', onPick }: { cards: Catalog; id: string; size?: 'full' | 'tab'; onPick?: () => void }) {
+  const h = cards.hunters[id];
+  const body = (
+    <>
+      <span className="hc-top"><SuitIcon suit={h.suit} size={size === 'full' ? 22 : 15} /><span>{SUIT_NAMES[h.suit]} hunter</span></span>
+      <b className="hc-name">{h.name}</b>
+      <span className="hc-power"><small>Power</small><b>+{h.power}</b></span>
+      <span className="hc-rule">{h.rulesText === 'None' ? 'No ability.' : h.rulesText}</span>
+      <span className="hc-suit">+1 to your {SUIT_NAMES[h.suit]} cards</span>
+      {size === 'full' && <span className="hc-flavor">{h.flavor}</span>}
+    </>
+  );
+  const style = { ['--suit' as string]: SUIT_COLOR[h.suit] };
+  return onPick
+    ? <button className={`hcard ${size}`} style={style} onClick={onPick}>{body}<span className="btn hot">Take {h.name}</span></button>
+    : <div className={`hcard ${size}`} style={style}>{body}</div>;
 }

@@ -1,0 +1,237 @@
+[
+ {
+  "id": "one.hunter.quickdraw",
+  "name": "Quickdraw",
+  "suit": "blade",
+  "power": 4,
+  "rulesText": "None",
+  "ability": [],
+  "flavor": "First to the fight, last to the bar."
+ },
+ {
+  "id": "one.hunter.slow-burn",
+  "name": "Slow Burn",
+  "suit": "net",
+  "power": 0,
+  "rulesText": "Your lower card counts double.",
+  "ability": [
+   {
+    "do": "lowerTimes",
+    "by": 2
+   }
+  ],
+  "flavor": "Takes his time. Gets there."
+ },
+ {
+  "id": "one.hunter.the-coward",
+  "name": "The Coward",
+  "suit": "net",
+  "power": 4,
+  "rulesText": "When you fold, take back what you bid this round.",
+  "ability": [
+   {
+    "do": "foldRefund"
+   }
+  ],
+  "flavor": "Lives to hunt another day. Every day."
+ },
+ {
+  "id": "one.hunter.dead-man-s-switch",
+  "name": "Dead Man's Switch",
+  "suit": "hack",
+  "power": 4,
+  "rulesText": "You win every tie for the best hand.",
+  "ability": [
+   {
+    "do": "winsTies"
+   }
+  ],
+  "flavor": "If he goes down, he takes the tie with him."
+ },
+ {
+  "id": "one.hunter.big-rhonda",
+  "name": "Big Rhonda",
+  "suit": "blade",
+  "power": 5,
+  "rulesText": "None",
+  "ability": [],
+  "flavor": "Doesn't need a plan."
+ },
+ {
+  "id": "one.hunter.lucky-seven",
+  "name": "Lucky Seven",
+  "suit": "pulse",
+  "power": 2,
+  "rulesText": "Your 7s count as 14.",
+  "ability": [
+   {
+    "do": "setValue",
+    "numbers": [
+     7
+    ],
+    "to": 14
+   }
+  ],
+  "flavor": "Always bets on seven."
+ },
+ {
+  "id": "one.hunter.the-accountant",
+  "name": "The Accountant",
+  "suit": "hack",
+  "power": 4,
+  "rulesText": "You see trait 2 before it flips.",
+  "ability": [
+   {
+    "do": "peekTrait"
+   }
+  ],
+  "flavor": "Already did the math."
+ },
+ {
+  "id": "one.hunter.doc-halfway",
+  "name": "Doc Halfway",
+  "suit": "pulse",
+  "power": 4,
+  "rulesText": "Your cards in the ignored suit count half instead of 0.",
+  "ability": [
+   {
+    "do": "ignoredHalf"
+   }
+  ],
+  "flavor": "Half a doctor is better than none."
+ },
+ {
+  "id": "one.hunter.loop-and-lou",
+  "name": "Loop and Lou",
+  "suit": "net",
+  "power": 3,
+  "rulesText": "If your 2 cards have the same number, +10.",
+  "ability": [
+   {
+    "do": "pairBonus",
+    "by": 10
+   }
+  ],
+  "flavor": "Two of everything."
+ },
+ {
+  "id": "one.hunter.auntie-static",
+  "name": "Auntie Static",
+  "suit": "pulse",
+  "power": 3,
+  "rulesText": "If your 2 cards have the same suit, +6.",
+  "ability": [
+   {
+    "do": "suitedBonus",
+    "by": 6
+   }
+  ],
+  "flavor": "Likes things to match."
+ },
+ {
+  "id": "one.hunter.snake-eyes",
+  "name": "Snake Eyes",
+  "suit": "blade",
+  "power": 2,
+  "rulesText": "Your 1s count as 12.",
+  "ability": [
+   {
+    "do": "setValue",
+    "numbers": [
+     1
+    ],
+    "to": 12
+   }
+  ],
+  "flavor": "Luck, weaponized."
+ },
+ {
+  "id": "one.hunter.bad-credit-benny",
+  "name": "Bad Credit Benny",
+  "suit": "hack",
+  "power": 3,
+  "rulesText": "You never pay the ante.",
+  "ability": [
+   {
+    "do": "noAnte"
+   }
+  ],
+  "flavor": "He'll pay you back. Eventually."
+ },
+ {
+  "id": "one.hunter.the-union-rep",
+  "name": "The Union Rep",
+  "suit": "net",
+  "power": 4,
+  "rulesText": "When you catch a monster, take $10 more from the bank.",
+  "ability": [
+   {
+    "do": "catchBonus",
+    "by": 10
+   }
+  ],
+  "flavor": "Knows the overtime rules."
+ },
+ {
+  "id": "one.hunter.mercy-protocol",
+  "name": "Mercy Protocol",
+  "suit": "pulse",
+  "power": 4,
+  "rulesText": "None",
+  "ability": [],
+  "flavor": "Merciful is a strong word."
+ },
+ {
+  "id": "one.hunter.old-reliable",
+  "name": "Old Reliable",
+  "suit": "blade",
+  "power": 3,
+  "rulesText": "Your weakness bonus is +5.",
+  "ability": [
+   {
+    "do": "weaknessBonus",
+    "to": 5
+   }
+  ],
+  "flavor": "Knows where it hurts."
+ },
+ {
+  "id": "one.hunter.the-temp",
+  "name": "The Temp",
+  "suit": "hack",
+  "power": 2,
+  "rulesText": "Your odd-numbered cards +2.",
+  "ability": [
+   {
+    "do": "parityBonus",
+    "parity": "odd",
+    "by": 2
+   }
+  ],
+  "flavor": "Here for this job only."
+ },
+ {
+  "id": "one.hunter.ghost-signal",
+  "name": "Ghost Signal",
+  "suit": "hack",
+  "power": 2,
+  "rulesText": "Your even-numbered cards +2.",
+  "ability": [
+   {
+    "do": "parityBonus",
+    "parity": "even",
+    "by": 2
+   }
+  ],
+  "flavor": "You'll never see her coming."
+ },
+ {
+  "id": "one.hunter.judge-ninety",
+  "name": "Judge Ninety",
+  "suit": "net",
+  "power": 4,
+  "rulesText": "None",
+  "ability": [],
+  "flavor": "Has seen it all. Twice."
+ }
+]

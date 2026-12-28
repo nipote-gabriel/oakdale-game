@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import type { GameEvent } from '@olj/engine';
 import { ME, type LogLine } from './local';
 import { money } from './text';
-import { CardBack, GearCard, MonsterCard, MonsterDetail, TraitCard } from './cards';
+import { SuitIcon, SUIT_COLOR } from './art';
+import { CardBack, GearCard, HunterCard, MonsterCard, MonsterDetail, TraitCard } from './cards';
 import type { Ctx } from './App';
 
 /** What was revealed in the current bidding round: the bids, then any match or fold. */
@@ -25,7 +26,7 @@ export function PokerTable({ ctx }: { ctx: Ctx }) {
   const others = [...v.players.slice(at + 1), ...v.players.slice(0, at)];
   const drop = others.length === 4 ? [30, 0, 0, 30] : others.length === 3 ? [24, 0, 24] : others.map(() => 0);
   const last = [...snap.log].reverse().map((l) => T.event(l.ev)).find(Boolean);
-  const stage = v.phase === 'GAME_OVER' ? 'Game over' : v.phase === 'MATCH' ? `Bid ${v.round} of 3 · match or fold` : `Bid ${v.round} of 3`;
+  const stage = v.phase === 'GAME_OVER' ? 'Game over' : v.phase === 'PICK' ? 'Picking hunters' : v.phase === 'MATCH' ? `Bid ${v.round} of 3 · match or fold` : `Bid ${v.round} of 3`;
   return (
     <div className="room">
       <div className="felt">
@@ -35,7 +36,7 @@ export function PokerTable({ ctx }: { ctx: Ctx }) {
           {v.monster && (
             <div className="community">
               <MonsterCard cards={cards} id={v.monster} threat={v.threat!} bounty={v.bounty!} onClick={() => setDetail(true)} />
-              {[0, 1].map((i) => <TraitCard key={`${v.huntNo}-${i}-${v.traits[i] ?? ''}`} cards={cards} id={v.traits[i] ?? null} index={i + 1} />)}
+              {[0, 1].map((i) => <TraitCard key={`${v.huntNo}-${i}-${v.traits[i] ?? ''}`} cards={cards} id={v.traits[i] ?? null} index={i + 1} peek={i === 1 ? v.peek : null} />)}
             </div>
           )}
           <div className="pot"><Chips n={v.pot} /><div><b>Pot {money(v.pot)}</b><small>{stage}</small></div></div>
@@ -86,6 +87,7 @@ function Seat({ ctx, id, r, drop, mine }: { ctx: Ctx; id: string; r: ReturnType<
   if (p.out) { status = 'Out'; cls = ' out'; }
   else if (p.folded) { status = 'Folded'; cls = ' out'; }
   else if (v.phase === 'BID') status = p.pending ? <><span className="dots" aria-hidden="true"><i /><i /><i /></span> {mine ? 'your bid' : 'thinking'}</> : <><Fist /> {mine && v.myBid !== null ? `locked ${money(v.myBid)}` : 'locked in'}</>;
+  else if (v.phase === 'PICK') status = p.pending ? <><span className="dots" aria-hidden="true"><i /><i /><i /></span> {mine ? 'pick a hunter' : 'picking'}</> : <><Fist /> picked</>;
   else if (v.phase === 'MATCH' && p.pending) status = <><span className="dots" aria-hidden="true"><i /><i /><i /></span> {mine ? 'match or fold?' : 'deciding'}</>;
   const bid = r.bids?.[id];
   const choice = r.choices[id];
@@ -94,6 +96,7 @@ function Seat({ ctx, id, r, drop, mine }: { ctx: Ctx; id: string; r: ReturnType<
       <div className="seat-box">
         <span className="avatar">{T.name(id).slice(0, 1)}</span>
         <span className="who"><b>{T.name(id)}</b><span className="cash">{money(p.cash)}</span></span>
+        {!mine && p.hunter && <span className="seat-hunter" style={{ ['--suit' as string]: SUIT_COLOR[ctx.cards.hunters[p.hunter].suit] }}><SuitIcon suit={ctx.cards.hunters[p.hunter].suit} size={12} /> {ctx.cards.hunters[p.hunter].name} +{ctx.cards.hunters[p.hunter].power}</span>}
         {status && <span className={`move${p.pending ? ' now' : ''}`}>{status}</span>}
       </div>
       {!mine && !p.out && <div className="down">{p.folded ? null : <><CardBack size="tiny" /><CardBack size="tiny" /></>}</div>}
@@ -108,12 +111,13 @@ function Hand({ ctx }: { ctx: Ctx }) {
   const { v, cards } = ctx;
   const sc = v.myScore;
   const me = v.players.find((p) => p.id === ME)!;
-  if (!sc || me.out) return <div className="tray"><p className="muted">No cards.</p></div>;
+  if (!sc || me.out) return <div className="tray"><p className="muted">{v.phase === 'PICK' ? 'Pick your hunter to start.' : 'No cards.'}</p></div>;
   const parts = sc.cards.map((c) => `${c.value}`).join(' + ') + sc.bonuses.map((b) => ` + ${b.by} ${b.label}`).join('');
   const notes = sc.cards.flatMap((c) => c.notes).concat(sc.bonuses.map((b) => `${b.label} +${b.by}`));
   const enough = v.threat !== null && sc.total >= v.threat;
   return (
     <div className={`tray${me.folded ? ' folded' : ''}`}>
+      {v.myHunter && <HunterCard cards={cards} id={v.myHunter} size="tab" />}
       <div className="hole">
         {v.myHand.map((g, i) => <GearCard key={g} cards={cards} id={g} value={sc.cards[i]?.value} note={sc.cards[i]?.notes.join(', ')} />)}
       </div>
@@ -166,5 +170,6 @@ function ActionBar({ ctx }: { ctx: Ctx }) {
       </div>
     );
   }
+  if (v.phase === 'PICK') return wait(snap.legal.length ? 'Pick your hunter.' : `Waiting for ${waitingOn.join(', ')} to pick…`);
   return wait('Game over.');
 }

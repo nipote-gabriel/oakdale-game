@@ -6,6 +6,10 @@ export const EFFECTS: Record<string, string[]> = {
   lowerTimes: ['by'], higherHalf: [], pairBonus: ['by'], suitedBonus: ['by'],
   weaknessBonus: ['to'], threat: ['by'], threatPerPlayer: ['by'], bountyTimes: ['by'],
 };
+/** Effects a hunter may use: every scoring effect above, plus these. */
+export const HUNTER_EFFECTS: Record<string, string[]> = {
+  ...EFFECTS, ignoredHalf: [], foldRefund: [], winsTies: [], peekTrait: [], noAnte: [], catchBonus: ['by'],
+};
 const SUITS = ['blade', 'pulse', 'net', 'hack'], CLASSES = ['machine', 'beast', 'program', 'freak'], SIZES = ['small', 'standard', 'big', 'boss'];
 
 export function checkSets(sets: CardSet[]): string[] {
@@ -20,12 +24,27 @@ export function checkSets(sets: CardSet[]): string[] {
       if (!SIZES.includes(m.size)) errs.push(`${m.id}: bad size "${m.size}"`);
       if (!(m.threat > 0) || !(m.bounty > 0)) errs.push(`${m.id}: threat and bounty must be positive`);
     }
+    for (const h of s.hunters) {
+      seen(h.id);
+      if (!SUITS.includes(h.suit)) errs.push(`${h.id}: bad suit "${h.suit}"`);
+      if (!Number.isInteger(h.power) || h.power < 0) errs.push(`${h.id}: power must be a whole number, 0 or more`);
+      if ((h.rulesText === 'None') !== (h.ability.length === 0)) errs.push(`${h.id}: rules text and ability don't agree`);
+      checkEffects(h.id, h.ability, HUNTER_EFFECTS);
+    }
     for (const t of s.traits) {
       seen(t.id);
       if (!t.rulesText) errs.push(`${t.id}: missing rules text`);
       if (!t.effects.length) errs.push(`${t.id}: no effects`);
-      for (const e of t.effects) {
-        const need = EFFECTS[e.do];
+      checkEffects(t.id, t.effects, EFFECTS);
+    }
+  }
+  return errs;
+
+  function checkEffects(id: string, list: { do: string; [k: string]: unknown }[], vocab: Record<string, string[]>) {
+    const t = { id };
+    {
+      for (const e of list) {
+        const need = vocab[e.do];
         if (!need) { errs.push(`${t.id}: unknown effect "${e.do}"`); continue; }
         for (const k of need) if (e[k] === undefined) errs.push(`${t.id}: effect "${e.do}" needs "${k}"`);
         for (const k of Object.keys(e)) if (k !== 'do' && !need.includes(k)) errs.push(`${t.id}: effect "${e.do}" has unknown setting "${k}"`);
@@ -33,5 +52,4 @@ export function checkSets(sets: CardSet[]): string[] {
       }
     }
   }
-  return errs;
 }

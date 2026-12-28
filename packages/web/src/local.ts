@@ -10,7 +10,7 @@ import {
 
 export const ME = 'p1';
 export const BOT_NAMES = ['Vex', 'Moss', 'Dutch', 'Kit'];
-const SAVE_KEY = 'olj-solo-3';
+const SAVE_KEY = 'olj-solo-3h'; // hunters changed the saved state
 
 export interface LogLine { id: number; hunt: number; ev: GameEvent }
 /** A hand's result, shown until the player taps Continue. */
@@ -93,7 +93,7 @@ export class LocalGame {
 
   private record(events: GameEvent[]) {
     for (const e of events) {
-      if (e.type === 'bidsRevealed' || e.type === 'choicesRevealed') this.holdUntil = Date.now() + 1400; // let the reveal land
+      if (e.type === 'bidsRevealed' || e.type === 'choicesRevealed' || e.type === 'huntersRevealed') this.holdUntil = Date.now() + 1400; // let the reveal land
       if (e.type === 'showdown' || e.type === 'lastOneIn') this.moments.push({ id: this.n++, ev: e });
     }
     this.log = [...this.log, ...events.map((ev) => ({ id: this.n++, hunt: this.state.huntNo, ev }))].slice(-500);

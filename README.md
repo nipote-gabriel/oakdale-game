@@ -8,7 +8,7 @@ You can play solo in the browser against 1–4 bots. The engine runs in the page
 
 | Package | What it is |
 |---|---|
-| `packages/cards` | Card data. `sets/one/*.json` holds Set One: 40 gear, 19 monsters, 16 traits. |
+| `packages/cards` | Card data. `sets/one/*.json` holds Set One: 18 hunters, 40 gear, 19 monsters, 16 traits. |
 | `packages/engine` | The pure rules engine (`createGame`, `applyAction`, `legalActions`, `viewFor`), scoring, the card checker, bots and the simulator. It never mentions a card by name. |
 | `packages/web` | The React and Vite poker table. `src/local.ts` runs the engine and bots in the browser; the screens use only `viewFor`. |
 
@@ -44,4 +44,4 @@ npm run sim -- --games 3000 --players 4
 
 ## Adding a card
 
-Add a trait to a set's `traits.json` using the effects listed in `packages/engine/src/validate.ts`, or add a monster to `monsters.json`, then run `npm run cards:check`.
+Add a trait to a set's `traits.json` or a hunter to `hunters.json`, using the effects listed in `packages/engine/src/validate.ts`, or add a monster to `monsters.json`. Then run `npm run cards:check`, and `npm run sim` to see the new card's win rate.

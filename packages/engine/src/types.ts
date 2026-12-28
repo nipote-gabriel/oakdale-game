@@ -1,12 +1,13 @@
-import type { GearCard, MonsterCard, TraitCard } from '@olj/cards';
+import type { GearCard, HunterCard, MonsterCard, TraitCard } from '@olj/cards';
 import type { Config } from './config.js';
 
-export interface Catalog { gear: Record<string, GearCard>; monsters: Record<string, MonsterCard>; traits: Record<string, TraitCard> }
+export interface Catalog { gear: Record<string, GearCard>; monsters: Record<string, MonsterCard>; traits: Record<string, TraitCard>; hunters: Record<string, HunterCard> }
 
-export type Phase = 'BID' | 'MATCH' | 'GAME_OVER';
+export type Phase = 'PICK' | 'BID' | 'MATCH' | 'GAME_OVER';
 
 export interface PlayerState {
   id: string; name: string; cash: number;
+  hunter: string | null; offered: string[]; // the hunters dealt to choose from
   out: boolean;        // busted out of the game
   folded: boolean;     // out of this hand
   hand: string[];      // gear ids
@@ -30,6 +31,7 @@ export interface GameState {
 }
 
 export type Action =
+  | { type: 'pickHunter'; player: string; hunter: string }
   | { type: 'bid'; player: string; amount: number }
   | { type: 'match'; player: string }
   | { type: 'fold'; player: string };

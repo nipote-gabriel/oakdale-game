@@ -4,6 +4,8 @@ export const config = {
   ante: 5,
   bidStep: 5,
   weaknessBonus: 3,
+  matchBonus: 1,
+  huntersDealt: 2,
   traitsPerHand: 2,
   handSize: 2,
   monsterMix: { small: 4, standard: 4, big: 3 },

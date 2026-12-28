@@ -22,11 +22,11 @@ export function makeText(cards: Catalog, view: PlayerView) {
       case 'matchStart': return `Top bid ${money(e.top as number)}. Match or fold.`;
       case 'choicesRevealed': {
         const c = Object.entries(e.choices as Record<string, string>);
-        const f = c.filter(([, x]) => x === 'fold').map(([q]) => name(q)), m = c.filter(([, x]) => x === 'match').map(([q]) => name(q));
+        const f = c.filter(([, x]) => x === 'fold' || x === 'foldRefund').map(([q]) => name(q)), m = c.filter(([, x]) => x === 'match').map(([q]) => name(q));
         return [m.length ? `${list(m)} ${m.length === 1 && m[0] !== 'You' ? 'matches' : 'match'}.` : '', f.length ? `${list(f)} ${f.length === 1 && f[0] !== 'You' ? 'folds' : 'fold'}.` : ''].filter(Boolean).join(' ');
       }
       case 'traitFlipped': { const t = cards.traits[e.trait as string]; return `Trait ${e.index}: ${t.name}. ${t.rulesText}`; }
-      case 'lastOneIn': return `Everyone else folded. ${name(p)} ${verb(p, 'take', 'takes')} the pot (${money(e.pot as number)}) and the bounty (${money(e.bounty as number)}).`;
+      case 'lastOneIn': return `Everyone else folded. ${name(p)} ${verb(p, 'take', 'takes')} the pot (${money(e.pot as number)}) and the bounty (${money(e.bounty as number)})${e.extra ? `, plus ${money(e.extra as number)} from The Union Rep` : ''}.`;
       case 'showdown': {
         const w = e.winners as string[];
         return e.caught
@@ -38,6 +38,9 @@ export function makeText(cards: Catalog, view: PlayerView) {
       case 'potToBank': return `The pot left on the table (${money(e.amount as number)}) goes back to the bank.`;
       case 'gameOver': { const w = e.winners as string[]; return `Game over. ${list(w.map(name))} ${w.length > 1 || w[0] === ME ? 'win' : 'wins'}.`; }
       case 'gameStart': return null;
+      case 'huntersDealt': return 'Everyone is dealt 2 hunters and keeps 1.';
+      case 'hunterLocked': return null;
+      case 'huntersRevealed': return `Hunters: ${list(Object.entries(e.picks as Record<string, string>).map(([q, h]) => `${name(q)}, ${cards.hunters[h].name}`))}.`;
       default: return null;
     }
   };

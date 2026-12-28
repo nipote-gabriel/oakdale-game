@@ -10,6 +10,7 @@ export interface SimStats {
   potTotal: number; bidsSeen: number; bidsNonzero: number; folds: number;
   traitDecides: Record<string, number>; traitSeen: Record<string, number>;
   seatWins: number[]; endedEarly: number; busts: number; avgHands: number;
+  hunterPicked: Record<string, number>; hunterWins: Record<string, number>; hunterOffered: Record<string, number>;
 }
 
 export function playBotGame(seed: number, players: number, onEvents?: (e: GameEvent[], s: GameState) => void) {
@@ -34,7 +35,7 @@ export function playBotGame(seed: number, players: number, onEvents?: (e: GameEv
 }
 
 export function runSim(games: number, players: number, seed = 1): SimStats {
-  const st: SimStats = { games, players, hands: 0, caught: {}, lastOneIn: 0, escapes: 0, ties: 0, potTotal: 0, bidsSeen: 0, bidsNonzero: 0, folds: 0, traitDecides: {}, traitSeen: {}, seatWins: Array(players).fill(0), endedEarly: 0, busts: 0, avgHands: 0 };
+  const st: SimStats = { games, players, hands: 0, caught: {}, lastOneIn: 0, escapes: 0, ties: 0, potTotal: 0, bidsSeen: 0, bidsNonzero: 0, folds: 0, traitDecides: {}, traitSeen: {}, seatWins: Array(players).fill(0), endedEarly: 0, busts: 0, avgHands: 0, hunterPicked: {}, hunterWins: {}, hunterOffered: {} };
   for (let g = 0; g < games; g++) {
     let traitsNow: string[] = [];
     const s = playBotGame(seed + g * 7919, players, (evs, state) => {
@@ -71,6 +72,11 @@ export function runSim(games: number, players: number, seed = 1): SimStats {
     if (s.huntNo < s.hunts) st.endedEarly++;
     st.avgHands += s.huntNo;
     for (const w of s.winners) st.seatWins[Number(w.slice(1)) - 1] += 1 / s.winners.length;
+    for (const p of s.players) {
+      for (const o of p.offered) st.hunterOffered[o] = (st.hunterOffered[o] ?? 0) + 1;
+      st.hunterPicked[p.hunter!] = (st.hunterPicked[p.hunter!] ?? 0) + 1;
+      if (s.winners.includes(p.id)) st.hunterWins[p.hunter!] = (st.hunterWins[p.hunter!] ?? 0) + 1 / s.winners.length;
+    }
   }
   st.avgHands /= games;
   return st;
@@ -92,6 +98,10 @@ export function formatStats(st: SimStats, cards: GameState['cards']) {
     '',
     'Traits that changed a score in a caught showdown (share of showdowns where it was face up):',
     ...Object.keys(cards.traits).map((t) => `  ${cards.traits[t].name.padEnd(13)} ${cards.traits[t].effects.every((e) => ['threat', 'threatPerPlayer', 'bountyTimes'].includes(e.do)) ? 'changes the Threat or bounty, not scores' : pct(st.traitDecides[t] ?? 0, st.traitSeen[t] ?? 0)}`),
+    '',
+    `Hunters (fair win rate is ${pct(1, st.players)}): win rate when picked, and how often picked when offered`,
+    ...Object.keys(cards.hunters).sort((a, b) => (st.hunterWins[b] ?? 0) / (st.hunterPicked[b] || 1) - (st.hunterWins[a] ?? 0) / (st.hunterPicked[a] || 1))
+      .map((h) => `  ${cards.hunters[h].name.padEnd(18)} P${cards.hunters[h].power}  wins ${pct(st.hunterWins[h] ?? 0, st.hunterPicked[h] ?? 0).padStart(6)}  picked ${pct(st.hunterPicked[h] ?? 0, st.hunterOffered[h] ?? 0)}`),
     '',
     'Wins by seat: ' + st.seatWins.map((w, i) => `seat ${i + 1} ${pct(w, st.games)}`).join(', '),
   ];

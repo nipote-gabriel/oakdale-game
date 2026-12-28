@@ -1,8 +1,17 @@
 # Decisions
 
-Rule interpretations for version 3 of the spec, where the rule book left room. Version 2 (hunters, gear hands of five, deals, shootouts) was replaced completely; its decisions are in git history.
+Rule interpretations for version 3 of the spec, where the rule book left room. Version 2 (gear hands of five, deals, shootouts) was replaced; its decisions are in git history. Hunters came back: each player keeps one for the whole game.
 
 ## Rules
+
+- **Hunters are picked once,** at the start of the game, from 2 dealt to each player. The picks stay hidden until everyone has picked. The 18 hunters are enough for up to 5 players (10 dealt).
+- **Hunter abilities** use the trait effects where they fit (Slow Burn is Underdog for you alone, for example), plus six of their own: half value in the ignored suit (Doc Halfway), a refund of this round's bid on a fold (The Coward), winning ties (Dead Man's Switch), seeing trait 2 early (The Accountant), no ante (Bad Credit Benny) and $10 extra on a catch (The Union Rep).
+- **The hunter's suit +1** does not apply to a card in the ignored suit, even when Doc Halfway makes it count half.
+- **The Coward** gets back only the secret bid of the round in which they fold, not earlier rounds or the ante.
+- **Dead Man's Switch** wins a tie for the best hand outright. If two such hunters tie, they split as usual (only possible with duplicate cards).
+- **The Accountant** sees trait 2 from the first bid until it flips, and may say anything about it.
+- **The Union Rep's $10** comes from the bank, also when last one in, and is split like nothing else: each tied Union Rep gets the full $10.
+- **Threats went up by 3** (boss by 4) when hunters came back, to make up for Power and the suit bonus.
 
 - **Simultaneous choices.** In a bid and in match-or-fold, players lock in their choice in any order. The engine reveals nothing until all of them have chosen.
 - **The bid limit** is the cash, rounded down to the $5 step, of the poorest player still in the hand. It is worked out fresh at the start of each bid, after everyone has paid what the earlier bids cost. If it is $0 (someone is all in), the bid is skipped.
@@ -31,8 +40,9 @@ Rule interpretations for version 3 of the spec, where the rule book left room. V
 ## First tuning
 
 From `docs/sim-v3.txt` (3,000 four-player bot games):
-- Caught: small 92%, standard 83%, big 69%, boss 50%.
-- 41% of hands end with everyone else folding; about 20% of hands end with an escape.
+- Caught: small 94%, standard 88%, big 76%, boss 52%.
+- 40% of hands end with everyone else folding; about 15% of hands end with an escape.
 - Seats win evenly.
+- Hunters each win 22–30% of the games they're picked in (fair is 25%).
 
-To tune after playtesting: Threat values, the $5 ante and the $100 starting cash.
+To tune after playtesting: Threat values, hunter Powers, the $5 ante and the $100 starting cash.

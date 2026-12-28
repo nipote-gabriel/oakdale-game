@@ -4,7 +4,7 @@ import { LocalGame, ME, type Snapshot } from './local';
 import { makeText, money, type Text } from './text';
 import { Rules } from './rules';
 import { PokerTable } from './table';
-import { GameOver, ResultScreen } from './overlays';
+import { GameOver, PickHunter, ResultScreen } from './overlays';
 
 let current: LocalGame | null = null;
 export const currentGame = () => current;
@@ -50,7 +50,7 @@ function Game({ game, onNew }: { game: LocalGame; onNew: () => void }) {
   const ctx: Ctx = { game, snap, v, T, cards: game.cards, act: (a) => game.act(a) };
   useEffect(() => { if (snap.error) { const t = setTimeout(() => game.clearError(), 3500); return () => clearTimeout(t); } }, [snap.error, game]);
 
-  const overlay = snap.moment ? <ResultScreen ctx={ctx} m={snap.moment} /> : snap.over ? <GameOver ctx={ctx} onNew={onNew} /> : null;
+  const overlay = snap.moment ? <ResultScreen ctx={ctx} m={snap.moment} /> : snap.over ? <GameOver ctx={ctx} onNew={onNew} /> : v.phase === 'PICK' && snap.legal.length ? <PickHunter ctx={ctx} /> : null;
   const me = v.players.find((p) => p.id === ME)!;
   return (
     <div className="app">

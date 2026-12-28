@@ -1,33 +1,53 @@
-3000 games, 4 players, 31465 hands (10.5 hunts a game; 27.9% ended early with one player left)
+3000 games, 4 players, 31004 hands (10.3 hunts a game; 30.9% ended early with one player left)
 
 Monsters caught, by size:
-  small     92.1% of 10656
-  standard  83.4% of 10658
-  big       68.9% of 7989
-  boss      50.1% of 2162
-Escaped at the showdown: 19.6% of hands
-Decided by last one in: 41.2% of hands
-Split by a tie: 2.6% of hands
-Average pot at the end of a hand: $113
-Secret bids above $0: 36.7%; folds per hand: 1.04
-Players busted out per game: 2.10
+  small     94.4% of 10542
+  standard  87.9% of 10538
+  big       75.6% of 7850
+  boss      51.8% of 2074
+Escaped at the showdown: 15.4% of hands
+Decided by last one in: 40.1% of hands
+Split by a tie: 2.5% of hands
+Average pot at the end of a hand: $116
+Secret bids above $0: 39.8%; folds per hand: 1.00
+Players busted out per game: 2.16
 
 Traits that changed a score in a caught showdown (share of showdowns where it was face up):
-  Sharp         43.2%
-  Charged       43.7%
-  Tangled       44.0%
-  Glitched      46.6%
-  Odd Luck      69.0%
-  Even Keel     71.0%
-  Lucky Low     64.2%
-  Underdog      77.0%
-  Glare         31.4%
-  Twins         13.6%
-  Matching      38.6%
-  Thin Skinned  67.9%
+  Sharp         48.7%
+  Charged       48.3%
+  Tangled       49.9%
+  Glitched      50.0%
+  Odd Luck      75.3%
+  Even Keel     76.7%
+  Lucky Low     67.0%
+  Underdog      80.0%
+  Glare         41.6%
+  Twins         16.2%
+  Matching      40.0%
+  Thin Skinned  70.9%
   Thick Hide    changes the Threat or bounty, not scores
   Limping       changes the Threat or bounty, not scores
   Crowd Shy     changes the Threat or bounty, not scores
   Jackpot       changes the Threat or bounty, not scores
 
-Wins by seat: seat 1 24.6%, seat 2 24.6%, seat 3 26.3%, seat 4 24.5%
+Hunters (fair win rate is 25.0%): win rate when picked, and how often picked when offered
+  Slow Burn          P0  wins  66.7%  picked 0.2%
+  Big Rhonda         P5  wins  30.0%  picked 44.5%
+  Auntie Static      P3  wins  29.1%  picked 59.0%
+  Ghost Signal       P2  wins  26.4%  picked 31.4%
+  Snake Eyes         P2  wins  25.7%  picked 31.2%
+  Loop and Lou       P3  wins  25.5%  picked 64.9%
+  Old Reliable       P3  wins  25.2%  picked 59.0%
+  Judge Ninety       P4  wins  24.9%  picked 19.8%
+  Quickdraw          P4  wins  24.6%  picked 20.6%
+  Lucky Seven        P2  wins  24.5%  picked 31.4%
+  Mercy Protocol     P4  wins  24.4%  picked 19.5%
+  Dead Man's Switch  P4  wins  24.3%  picked 85.4%
+  The Coward         P4  wins  24.2%  picked 85.2%
+  The Accountant     P4  wins  24.1%  picked 84.1%
+  Doc Halfway        P4  wins  24.1%  picked 86.5%
+  The Union Rep      P4  wins  23.8%  picked 85.4%
+  Bad Credit Benny   P3  wins  23.5%  picked 58.8%
+  The Temp           P2  wins  22.4%  picked 31.1%
+
+Wins by seat: seat 1 23.0%, seat 2 26.2%, seat 3 24.8%, seat 4 26.0%
