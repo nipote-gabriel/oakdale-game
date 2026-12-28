@@ -133,3 +133,4 @@ button.card.on { transform: translateY(-12px); box-shadow: 0 0 0 3px var(--hot),
   .rev-row .hand-name { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.big-num.sm { font-size: 32px; } .big-num small { display: block; font: 600 14px var(--body); color: #6b6355; }

@@ -18,7 +18,7 @@ function Start({ onStart }: { onStart: (bots: number) => void }) {
       <section className="start-card">
         <p className="kicker">A bluffing card game</p>
         <h1>Under the Table</h1>
-        <p>Two cards flip in the middle. Lay up to three of yours face down to win them, or bluff with blanks, or cut a deal.</p>
+        <p>Two cards flip in the middle. Lay up to four of yours face down to win them. Bluff with blanks, cut a deal, or back down.</p>
         <p className="label">Bots to play against</p>
         <div className="seg">{[1, 2, 3, 4].map((k) => <button key={k} className={k === n ? 'on' : ''} onClick={() => setN(k)}>{k}</button>)}</div>
         <button className="btn hot big" onClick={() => onStart(n)}>Deal me in</button>
@@ -35,11 +35,13 @@ export function Rules() {
       <p>You hold <b>18 cards</b>: 10 numbered cards (2 to 11, in green, blue, red and yellow) and 8 blanks. The middle deck has 40 cards. Each card in the middle is worth its number in points.</p>
       <h3>A round</h3>
       <ol>
-        <li><b>A middle card flips.</b> Everyone lays <b>0 to 3</b> cards face down, all at once.</li>
-        <li><b>A second middle card flips.</b> Lay 0 to 3 more.</li>
-        <li><b>Deal or show.</b> Everyone who laid cards gets one chance, in turn, to offer a deal: who takes which middle card. If everyone in accepts, the cards are split and nobody shows. Otherwise, show your cards: the best hand takes the middle.</li>
+        <li><b>Two middle cards flip.</b></li>
+        <li><b>Lay 0 to 4 cards face down,</b> everyone at once. You see how many the others laid, not which.</li>
+        <li><b>Deal.</b> Everyone who laid cards gets one chance, in turn, to offer a deal: who takes which middle card. If everyone in accepts, the cards are split and nobody shows.</li>
+        <li><b>Show or back down.</b> No deal? Everyone in chooses at once. Backing down loses your cards. Showing risks them: the best hand takes the middle <b>and scores the losers' numbered cards</b>.</li>
       </ol>
-      <p>If only one player laid cards, they take the middle. If nobody did, or the best hands tie, the middle cards stay for the next round. Laid cards are used up either way.</p>
+      <p>Best to worst: win a showdown, take a deal, back down, lose a showdown.</p>
+      <p>If only one player is left in, they take the middle. If nobody is, or the best hands tie, the middle cards stay for the next round. Laid cards are used up whatever happens.</p>
       <h3>Best hand</h3>
       <ol>
         <li><b>Pair, trips, quads</b>: cards of the same number. More beats fewer, then the higher number.</li>
@@ -50,7 +52,7 @@ export function Rules() {
       <p>Still tied? Compare the rest of your cards, highest first. If it's still tied, nobody wins and the middle stays.</p>
       <p>Blanks count for nothing. They bluff: the others only see how many cards you laid.</p>
       <h3>Winning</h3>
-      <p>When the middle deck runs out, the most points wins.</p>
+      <p>When the middle deck runs out, the most points wins. Cards you win from losers count too.</p>
     </div>
   );
 }
@@ -118,6 +120,8 @@ function Seat({ p, v }: { p: View['players'][number]; v: View }) {
   let status = '';
   if (v.phase === 'PLAY') status = p.waiting ? 'thinking…' : p.handSize || p.laid ? 'locked in' : 'out of cards';
   if (v.phase === 'PROPOSE') status = p.waiting ? 'thinking about a deal…' : '';
+  if (v.phase === 'STAND') status = p.waiting ? 'show or back down?' : p.laid ? 'decided' : '';
+  if (p.backedDown) status = 'backed down';
   if (v.phase === 'RESPOND') status = v.offer?.by === p.id ? 'offered a deal' : p.waiting ? 'deciding…' : p.laid ? 'answered' : '';
   return (
     <div className={`seat${p.waiting ? ' turn' : ''}`}>
@@ -132,9 +136,10 @@ function Seat({ p, v }: { p: View['players'][number]; v: View }) {
 }
 
 function Middle({ v }: { v: View }) {
-  const fresh = v.middle.slice(-v.step);
-  const carried = v.middle.slice(0, v.middle.length - v.step);
-  const slots = Array.from({ length: CONFIG.steps }, (_, i) => fresh[i] ?? null);
+  const n = Math.min(v.middle.length, v.step * CONFIG.flips);
+  const fresh = v.middle.slice(v.middle.length - n);
+  const carried = v.middle.slice(0, v.middle.length - n);
+  const slots = Array.from({ length: CONFIG.steps * CONFIG.flips }, (_, i) => fresh[i] ?? null);
   return (
     <section className="middle" aria-label="The middle">
       <div className="mid-cards">
@@ -181,9 +186,9 @@ function Actions({ v, game, name }: { v: View; game: LocalGame; name: (id: strin
       const preview = chosen.length ? handValue([...v.played, ...chosen]).name : v.played.length ? handValue(v.played).name : '';
       bar = (
         <div className="actions">
-          <p className="note">Step {v.step} of {CONFIG.steps}: lay up to {CONFIG.perStep} cards face down.{preview && <> With these: <b>{preview}</b>.</>}</p>
+          <p className="note">Lay up to {CONFIG.perStep} cards face down, or none.{preview && <> With these: <b>{preview}</b>.</>}</p>
           <div className="btn-row">
-            <button className="btn ghost" onClick={() => game.act({ type: 'play', cards: [] })}>{v.played.length ? 'Add nothing' : 'Lay nothing'}</button>
+            <button className="btn ghost" onClick={() => game.act({ type: 'play', cards: [] })}>Lay nothing</button>
             <button className="btn hot" disabled={!sel.length} onClick={() => game.act({ type: 'play', cards: sel })}>{sel.length ? `Lay ${sel.length} face down` : 'Tap cards to lay'}</button>
           </div>
         </div>
@@ -205,6 +210,19 @@ function Actions({ v, game, name }: { v: View; game: LocalGame; name: (id: strin
         </div>
       );
     } else bar = wait(waiting.length ? `${waiting.join(', ')} ${waiting.length > 1 ? 'are' : 'is'} deciding on the deal…` : '…');
+  } else if (v.phase === 'STAND') {
+    if (v.myTurn) {
+      const risk = points(v.played);
+      bar = (
+        <div className="actions">
+          <p className="note"><b>No deal.</b> Show your cards, or back down and lose them. If you show and lose, the winner scores your numbered cards ({risk} pts).</p>
+          <div className="btn-row">
+            <button className="btn ghost" onClick={() => game.act({ type: 'stand', show: false })}>Back down</button>
+            <button className="btn hot" onClick={() => game.act({ type: 'stand', show: true })}>Show my cards</button>
+          </div>
+        </div>
+      );
+    } else bar = wait(waiting.length ? `${waiting.join(', ')} ${waiting.length > 1 ? 'are' : 'is'} choosing to show or back down…` : '…');
   } else bar = wait('Game over.');
   return <section className="dock">{bar}{hand}</section>;
 }
@@ -242,6 +260,10 @@ function MomentSheet({ m, v, name, onDone }: { m: Moment; v: View; name: (id: st
       <>
         <p className="kicker">Showdown · {points(e.cards)} points in the middle</p>
         <h2>{e.winners.length > 1 ? `Tie between ${e.winners.map(name).join(' and ')}. The middle stays.` : `${name(e.winners[0])} ${e.winners[0] === ME ? 'take' : 'takes'} it.`}</h2>
+        {(() => {
+          const t = (m.extra ?? []).find((x): x is Extract<Ev, { type: 'take' }> => x.type === 'take');
+          return t ? <p className="big-num sm">+{points(t.cards) + points(t.spoils ?? [])} pts <small>middle {points(t.cards)}{t.spoils?.length ? ` + losers' cards ${points(t.spoils)}` : ''}</small></p> : null;
+        })()}
         <div className="reveal">{order.map((id) => (
           <div key={id} className={`rev-row${e.winners.includes(id) ? ' win' : ''}`}>
             <b>{name(id)}</b>
@@ -263,9 +285,10 @@ function MomentSheet({ m, v, name, onDone }: { m: Moment; v: View; name: (id: st
       </>
     );
   } else if (e.type === 'take') {
-    body = <><p className="kicker">Uncontested</p><h2>{e.player === ME ? 'Only you laid cards. You take it.' : `Only ${name(e.player)} laid cards and takes it.`}</h2><p className="big-num">+{points(e.cards)} pts</p></>;
+    const folds = e.why === 'folds';
+    body = <><p className="kicker">{folds ? 'Backed down' : 'Uncontested'}</p><h2>{folds ? (e.player === ME ? 'Everyone else backed down. You take it.' : `${name(e.player)} takes it: everyone else backed down.`) : e.player === ME ? 'Only you laid cards. You take it.' : `Only ${name(e.player)} laid cards and takes it.`}</h2><p className="big-num">+{points(e.cards)} pts</p></>;
   } else if (e.type === 'carry') {
-    body = <><p className="kicker">Nobody laid cards</p><h2>The middle stays for the next round.</h2><p>{points(e.cards)} points will be up for grabs, plus the next two cards.</p></>;
+    body = <><p className="kicker">{e.why === 'folds' ? 'Everyone backed down' : 'Nobody laid cards'}</p><h2>The middle stays for the next round.</h2><p>{points(e.cards)} points will be up for grabs, plus the next two cards.</p></>;
   }
   return (
     <div className="overlay" role="dialog">
@@ -298,20 +321,26 @@ function Quit({ onNew }: { onNew: () => void }) {
   return <button className="btn danger" onClick={() => (sure ? onNew() : setSure(true))}>{sure ? 'Tap again to quit' : 'Quit and start over'}</button>;
 }
 
+const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
 function say(e: Ev, name: (id: string) => string): string | null {
   const you = (id: string, a: string, b: string) => (id === ME ? a : b);
   switch (e.type) {
-    case 'flip': return `Round ${e.round}: middle card ${e.step} is ${cardName(e.card)}.`;
+    case 'flip': return `Round ${e.round}: ${cardName(e.card)} flips in the middle.`;
     case 'laid': {
       const xs = Object.entries(e.counts).filter(([, n]) => n > 0);
       return xs.length ? `Face down so far: ${xs.map(([id, n]) => `${name(id)} ${n}`).join(', ')}.` : 'Nobody has laid cards yet.';
     }
     case 'offer': return `${name(e.offer.by)} ${you(e.offer.by, 'offer', 'offers')} a deal.`;
-    case 'answers': return e.accepted ? 'The deal is accepted.' : `The deal is turned down by ${Object.entries(e.answers).filter(([, a]) => !a).map(([id]) => name(id)).join(' and ')}.`;
+    case 'answers': return e.accepted ? 'The deal is accepted.' : `The deal is turned down by ${list(Object.entries(e.answers).filter(([, a]) => !a).map(([id]) => (id === ME ? 'you' : name(id))))}.`;
     case 'passed': return `${name(e.player)} ${you(e.player, 'offer', 'offers')} no deal.`;
+    case 'stands': {
+      const f = Object.entries(e.choices).filter(([, c]) => c === 'fold').map(([id]) => name(id));
+      return f.length ? `${f.join(' and ')} ${f.length === 1 && f[0] !== 'You' ? 'backs' : 'back'} down.` : 'Everyone shows.';
+    }
     case 'reveal': return `Showdown: ${Object.entries(e.hands).map(([id, h]) => `${name(id)} ${h.name}`).join('; ')}.`;
-    case 'take': return `${name(e.player)} ${you(e.player, 'take', 'takes')} ${cardsName(e.cards)} (${points(e.cards)} pts)${e.why === 'deal' ? ' in the deal' : ''}.`;
-    case 'carry': return e.why === 'tie' ? 'A tie: the middle stays.' : 'Nobody laid cards: the middle stays.';
+    case 'take': return `${name(e.player)} ${you(e.player, 'take', 'takes')} ${cardsName(e.cards)} (${points(e.cards)} pts)${e.why === 'deal' ? ' in the deal' : ''}${e.spoils?.length ? `, plus the losers' cards (${points(e.spoils)} pts)` : ''}.`;
+    case 'carry': return e.why === 'tie' ? 'A tie: the middle stays.' : e.why === 'folds' ? 'Everyone backed down: the middle stays.' : 'Nobody laid cards: the middle stays.';
     case 'over': return 'Game over.';
     default: return null;
   }

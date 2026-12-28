@@ -9,11 +9,12 @@ export const CONFIG = {
   lowRank: 2, highRank: 11,  // cards are rated 2 to 11
   numbered: 10,              // numbered cards in each player's hand
   blanks: 8,                 // blank cards in each player's hand
-  perStep: 3,                // most cards a player may lay in one step
-  steps: 2,                  // middle cards flipped each round, with a step after each
+  perStep: 4,                // most cards a player may lay in one step
+  steps: 1,                  // times each round that players lay cards
+  flips: 2,                  // middle cards flipped before each step
 };
 
-export type Phase = 'PLAY' | 'PROPOSE' | 'RESPOND' | 'OVER';
+export type Phase = 'PLAY' | 'PROPOSE' | 'RESPOND' | 'STAND' | 'OVER';
 
 export interface Player {
   id: string; name: string;
@@ -21,6 +22,8 @@ export interface Player {
   played: Card[];          // face down this round
   playedThisStep: boolean; // has chosen in this step
   shown: number;           // how many face-down cards the others have seen laid so far
+  backedDown: boolean;     // folded this round: cards lost, out of the showdown
+  stand: 'show' | 'fold' | null; // choice before the showdown
   won: Card[];             // middle cards taken
 }
 export interface Offer { by: string; give: Record<string, string> } // middle card id -> player id
@@ -43,7 +46,8 @@ export type Action =
   | { type: 'play'; player: string; cards: string[] }
   | { type: 'propose'; player: string; give: Record<string, string> }
   | { type: 'pass'; player: string }
-  | { type: 'answer'; player: string; accept: boolean };
+  | { type: 'answer'; player: string; accept: boolean }
+  | { type: 'stand'; player: string; show: boolean };
 
 export type Ev =
   | { type: 'flip'; card: Card; round: number; step: number }
@@ -53,8 +57,9 @@ export type Ev =
   | { type: 'passed'; player: string }
   | { type: 'deal'; give: Record<string, string> }
   | { type: 'reveal'; played: Record<string, Card[]>; hands: Record<string, HandValue>; winners: string[]; cards: Card[] }
-  | { type: 'take'; player: string; cards: Card[]; why: 'alone' | 'showdown' | 'deal' }
-  | { type: 'carry'; cards: Card[]; why: 'nobody' | 'tie' }
+  | { type: 'stands'; choices: Record<string, 'show' | 'fold'> }
+  | { type: 'take'; player: string; cards: Card[]; spoils?: Card[]; why: 'alone' | 'showdown' | 'deal' | 'folds' }
+  | { type: 'carry'; cards: Card[]; why: 'nobody' | 'tie' | 'folds' }
   | { type: 'over'; points: Record<string, number>; winners: string[] };
 
 export class Illegal extends Error {}
@@ -125,7 +130,7 @@ export function createGame(seed: number, names: { id: string; name: string }[]):
   s.players = names.map((p, i) => {
     const own = shuffle(s, fullDeck(`p${i}.`)).slice(0, CONFIG.numbered);
     const blanks = Array.from({ length: CONFIG.blanks }, (_, k) => ({ id: `p${i}.blank-${k + 1}`, rank: null, color: null }));
-    return { id: p.id, name: p.name, hand: [...own.sort((a, b) => a.rank! - b.rank!), ...blanks], played: [], playedThisStep: false, shown: 0, won: [] };
+    return { id: p.id, name: p.name, hand: [...own.sort((a, b) => a.rank! - b.rank!), ...blanks], played: [], playedThisStep: false, shown: 0, backedDown: false, stand: null, won: [] };
   });
   const events: Ev[] = [];
   startRound(s, events);
@@ -135,17 +140,19 @@ export function createGame(seed: number, names: { id: string; name: string }[]):
 const canPlay = (p: Player) => p.hand.length > 0;
 
 function startRound(s: State, ev: Ev[]): void {
-  if (s.deck.length < CONFIG.steps || s.players.every((p) => !canPlay(p) )) return endGame(s, ev);
+  if (s.deck.length < CONFIG.steps * CONFIG.flips || s.players.every((p) => !canPlay(p) )) return endGame(s, ev);
   s.round++; s.step = 0; s.offer = null; s.answers = {};
-  for (const p of s.players) { p.played = []; p.shown = 0; }
+  for (const p of s.players) { p.played = []; p.shown = 0; p.backedDown = false; p.stand = null; }
   nextStep(s, ev);
 }
 function nextStep(s: State, ev: Ev[]): void {
   if (s.step >= CONFIG.steps) return settle(s, ev);
   s.step++;
-  const card = s.deck.shift()!;
-  s.middle.push(card);
-  ev.push({ type: 'flip', card, round: s.round, step: s.step });
+  for (let i = 0; i < CONFIG.flips && s.deck.length; i++) {
+    const card = s.deck.shift()!;
+    s.middle.push(card);
+    ev.push({ type: 'flip', card, round: s.round, step: s.step });
+  }
   s.phase = 'PLAY';
   for (const p of s.players) p.playedThisStep = !canPlay(p); // nothing to lay: skips
   if (s.players.every((p) => p.playedThisStep)) return endStep(s, ev);
@@ -155,9 +162,9 @@ function endStep(s: State, ev: Ev[]): void {
   ev.push({ type: 'laid', counts: Object.fromEntries(s.players.map((p) => [p.id, p.played.length])), step: s.step });
   nextStep(s, ev);
 }
-const contenders = (s: State) => s.players.filter((p) => p.played.length > 0);
+const contenders = (s: State) => s.players.filter((p) => p.played.length > 0 && !p.backedDown);
 
-/** After both steps: nobody in, one in, or a chance to deal before the showdown. */
+/** After laying: nobody in, one in, or a chance to deal, then show or back down. */
 function settle(s: State, ev: Ev[]): void {
   const c = contenders(s);
   if (c.length === 0) { ev.push({ type: 'carry', cards: [...s.middle], why: 'nobody' }); return endRound(s, ev, false); }
@@ -166,10 +173,24 @@ function settle(s: State, ev: Ev[]): void {
   s.proposers = seats.filter((p) => p.played.length > 0).map((p) => p.id);
   s.phase = 'PROPOSE';
 }
-function take(s: State, ev: Ev[], p: Player, cards: Card[], why: 'alone' | 'showdown' | 'deal') {
-  p.won.push(...cards);
+function take(s: State, ev: Ev[], p: Player, cards: Card[], why: 'alone' | 'showdown' | 'deal' | 'folds', spoils: Card[] = []) {
+  p.won.push(...cards, ...spoils);
   s.middle = s.middle.filter((m) => !cards.includes(m));
-  ev.push({ type: 'take', player: p.id, cards, why });
+  ev.push({ type: 'take', player: p.id, cards, why, ...(spoils.length ? { spoils } : {}) });
+}
+/** No deal: everyone still in shows or backs down, all at once. */
+function startStand(s: State, ev: Ev[]): void {
+  s.phase = 'STAND';
+  for (const p of contenders(s)) p.stand = null;
+}
+function resolveStand(s: State, ev: Ev[]): void {
+  const c = contenders(s);
+  ev.push({ type: 'stands', choices: Object.fromEntries(c.map((p) => [p.id, p.stand!])) });
+  for (const p of c) if (p.stand === 'fold') p.backedDown = true;
+  const left = contenders(s);
+  if (left.length === 0) { ev.push({ type: 'carry', cards: [...s.middle], why: 'folds' }); return endRound(s, ev, false); }
+  if (left.length === 1) { take(s, ev, left[0], [...s.middle], 'folds'); return endRound(s, ev, true); }
+  showdown(s, ev);
 }
 function showdown(s: State, ev: Ev[]): void {
   const c = contenders(s);
@@ -179,7 +200,9 @@ function showdown(s: State, ev: Ev[]): void {
   const winners = c.filter((p) => compare(hands[p.id], hands[best.id]) === 0);
   const cards = [...s.middle];
   ev.push({ type: 'reveal', played: Object.fromEntries(c.map((p) => [p.id, p.played])), hands, winners: winners.map((w) => w.id), cards });
-  if (winners.length === 1) take(s, ev, winners[0], cards, 'showdown');
+  // the winner also scores every numbered card the losers laid
+  const spoils = winners.length === 1 ? c.filter((p) => p !== winners[0]).flatMap((p) => p.played.filter((x) => x.rank !== null)) : [];
+  if (winners.length === 1) take(s, ev, winners[0], cards, 'showdown', spoils);
   else ev.push({ type: 'carry', cards, why: 'tie' });
   endRound(s, ev, winners.length === 1);
 }
@@ -203,6 +226,7 @@ export function toAct(s: State): string[] {
   if (s.phase === 'PLAY') return s.players.filter((p) => !p.playedThisStep).map((p) => p.id);
   if (s.phase === 'PROPOSE') return s.proposers.slice(0, 1);
   if (s.phase === 'RESPOND') return contenders(s).filter((p) => p.id !== s.offer!.by && !(p.id in s.answers)).map((p) => p.id);
+  if (s.phase === 'STAND') return contenders(s).filter((p) => !p.stand).map((p) => p.id);
   return [];
 }
 
@@ -225,7 +249,7 @@ export function apply(s: State, a: Action): Ev[] {
   if (s.phase === 'PROPOSE') {
     if (a.type === 'pass') {
       s.proposers.shift(); ev.push({ type: 'passed', player: p.id });
-      if (!s.proposers.length) showdown(s, ev);
+      if (!s.proposers.length) startStand(s, ev);
       return ev;
     }
     if (a.type !== 'propose') throw new Illegal('offer a deal or pass');
@@ -256,8 +280,14 @@ export function apply(s: State, a: Action): Ev[] {
     } else {
       s.proposers.shift(); s.offer = null; s.answers = {};
       s.phase = 'PROPOSE';
-      if (!s.proposers.length) showdown(s, ev);
+      if (!s.proposers.length) startStand(s, ev);
     }
+    return ev;
+  }
+  if (s.phase === 'STAND') {
+    if (a.type !== 'stand') throw new Illegal('show your cards or back down');
+    p.stand = a.show ? 'show' : 'fold';
+    if (!toAct(s).length) resolveStand(s, ev);
     return ev;
   }
   throw new Illegal('the game is over');
@@ -268,16 +298,16 @@ export interface View {
   me: string; phase: Phase; round: number; step: number; rounds: number; deckLeft: number;
   middle: Card[];
   hand: Card[]; played: Card[];
-  players: { id: string; name: string; handSize: number; laid: number; points: number; won: number; waiting: boolean }[];
+  players: { id: string; name: string; handSize: number; laid: number; points: number; won: number; waiting: boolean; backedDown: boolean }[];
   offer: Offer | null; myTurn: boolean; winners: string[];
 }
 export function view(s: State, me: string): View {
   const p = s.players.find((x) => x.id === me)!;
   const waiting = toAct(s);
   return {
-    me, phase: s.phase, round: s.round, step: s.step, rounds: s.round + Math.floor(s.deck.length / CONFIG.steps), deckLeft: s.deck.length,
+    me, phase: s.phase, round: s.round, step: s.step, rounds: s.round + Math.floor(s.deck.length / (CONFIG.steps * CONFIG.flips)), deckLeft: s.deck.length,
     middle: [...s.middle], hand: [...p.hand], played: [...p.played],
-    players: s.players.map((x) => ({ id: x.id, name: x.name, handSize: x.hand.length, laid: x.shown, points: points(x.won), won: x.won.length, waiting: waiting.includes(x.id) })),
+    players: s.players.map((x) => ({ id: x.id, name: x.name, handSize: x.hand.length, laid: x.shown, points: points(x.won), won: x.won.length, waiting: waiting.includes(x.id), backedDown: x.backedDown })),
     offer: s.offer, myTurn: waiting.includes(me), winners: s.winners,
   };
 }

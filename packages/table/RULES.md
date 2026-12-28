@@ -9,16 +9,15 @@ A bluffing card game for 2 to 5 players. It's a Goofspiel (GOPS) variant: you bi
 
 ## A round
 
-1. **Flip** the first middle card.
-2. **Lay** 0 to 3 cards from your hand face down, everyone at the same time. Then everyone sees how many cards each player laid, but not which ones.
-3. **Flip** the second middle card.
-4. **Lay** 0 to 3 more, the same way. So you can have up to 6 cards down.
-5. **Deal or show.**
-   - If nobody laid cards, the middle cards stay for the next round.
-   - If only one player laid cards, they take the middle.
-   - Otherwise, each player who laid cards gets one chance, in turn, to **offer a deal**: who takes which middle card. Everyone else who laid cards must accept. If they do, the middle is split that way and nobody shows their cards.
-   - If no deal is accepted, everyone **shows**. The best hand takes all the middle cards. If the best hands tie, the middle stays for the next round.
-6. The cards you laid are used up, whatever happened.
+1. **Flip** two middle cards.
+2. **Lay** 0 to 4 cards from your hand face down, everyone at the same time. Then everyone sees how many cards each player laid, but not which ones.
+3. **Deal.** If nobody laid cards, the middle stays for the next round. If only one player did, they take the middle. Otherwise, each player who laid cards gets one chance, in turn, to **offer a deal**: who takes which middle card. Everyone else who laid cards must accept. If they do, the middle is split that way and nobody shows.
+4. **Show or back down.** If no deal is accepted, everyone still in chooses at the same time:
+   - **Back down:** your laid cards are lost, and nobody scores them.
+   - **Show:** the best hand takes the middle *and* scores every numbered card the losers laid. If only one player shows, they take the middle. If the best hands tie, or everyone backs down, the middle stays for the next round.
+5. The cards you laid are used up, whatever happened.
+
+From best to worst: **win a showdown, take a deal, back down, lose a showdown.**
 
 The first player who may offer a deal moves one seat to the left each round.
 
@@ -35,4 +34,4 @@ Still tied? Compare all your numbered cards, highest first. Any numbered card be
 
 ## The end
 
-The game ends when the middle deck runs out, or when nobody has cards left to lay. Middle cards nobody won go unclaimed. **Most points wins.**
+The game ends when the middle deck runs out, or when nobody has cards left to lay. Middle cards nobody won go unclaimed. Cards won from losers in a showdown count too. **Most points wins.**
