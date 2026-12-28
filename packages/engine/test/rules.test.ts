@@ -43,17 +43,11 @@ describe('scoring', () => {
 
 /** A 3-player game with known hands, monster and traits to come. */
 const PLAIN = 'test.hunter.plain';
-/** Every player keeps the first hunter offered. Returns the events. */
-const pickAll = (s: GameState) => s.players.flatMap((p) => applyActionInPlace(s, { type: 'pickHunter', player: p.id, hunter: p.offered[0] }));
 function setup(opts: { hands?: Record<string, [string, number][]>; monster?: string; traits?: string[]; cash?: Record<string, number>; hunters?: Record<string, string> } = {}) {
   const { state: s } = createGame({ seed: 7, players: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }] });
-  // a hunter with no Power, no ability and no suit, so the older tests score gear alone
-  s.cards.hunters[PLAIN] = { id: PLAIN, name: 'Plain', suit: 'none' as never, power: 0, rulesText: 'None', ability: [], flavor: '' };
-  for (const p of s.players) {
-    const h = opts.hunters?.[p.id] ? `one.hunter.${opts.hunters[p.id]}` : PLAIN;
-    p.offered = [h, PLAIN];
-    applyActionInPlace(s, { type: 'pickHunter', player: p.id, hunter: h });
-  }
+  // a hunter with Power 0, so the older tests score gear alone
+  s.cards.hunters[PLAIN] = { id: PLAIN, name: 'Plain', power: 0, flavor: '' };
+  for (const p of s.players) p.hunter = opts.hunters?.[p.id] ? `one.hunter.${opts.hunters[p.id]}` : PLAIN;
   if (opts.hands) for (const [id, h] of Object.entries(opts.hands)) s.players.find((p) => p.id === id)!.hand = h.map(([su, n]) => `one.gear.${su}-${n}`);
   if (opts.monster) s.monster = `one.monster.${opts.monster}`;
   if (opts.traits) s.decks.traits = opts.traits.map((t) => `one.trait.${t}`);
@@ -65,73 +59,40 @@ const bids = (s: GameState, b: Record<string, number>) => Object.entries(b).flat
 const cash = (s: GameState, id: string) => s.players.find((p) => p.id === id)!.cash;
 const total = (s: GameState) => s.players.reduce((t, p) => t + p.cash, 0) + s.pot;
 
-const hs = (slug: string) => buildCatalog(['one']).hunters[`one.hunter.${slug}`];
-const hscore = (hand: [string, number][], monster: string, hunter: string, traits: string[] = []) =>
-  scoreHand(hand.map(([s, n]) => g(s, n)), mon(monster), traits.map(tr), config, hs(hunter)).total;
-
 describe('hunters', () => {
-  it('each player is dealt 2 hunters, keeps 1, and the picks show only when all have picked', () => {
-    const { state: s } = createGame({ seed: 3, players: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }] });
-    expect(s.phase).toBe('PICK');
-    expect(s.players.every((p) => p.offered.length === 2)).toBe(true);
-    expect(legalActions(s, 'a')).toHaveLength(2);
-    applyActionInPlace(s, { type: 'pickHunter', player: 'a', hunter: s.players[0].offered[1] });
-    expect(viewFor(s, 'b').players.find((p) => p.id === 'a')!.hunter).toBeNull();
-    expect(() => applyActionInPlace(s, { type: 'pickHunter', player: 'b', hunter: s.players[0].offered[0] })).toThrow();
-    applyActionInPlace(s, { type: 'pickHunter', player: 'b', hunter: s.players[1].offered[0] });
-    expect(s.phase).toBe('BID');
-    expect(viewFor(s, 'b').players.find((p) => p.id === 'a')!.hunter).toBe(s.players[0].offered[1]);
+  it('each hand deals everyone a hunter and 2 cards, face down', () => {
+    const { state: s } = createGame({ seed: 3, players: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }] });
+    expect(s.players.every((p) => p.hunter && p.hand.length === 2)).toBe(true);
+    expect(new Set(s.players.map((p) => p.hunter)).size).toBe(3);
+    const v = viewFor(s, 'a');
+    expect(v.myHunter).toBe(s.players[0].hunter);
+    expect(v.players.filter((p) => p.id !== 'a').every((p) => p.hunter === null)).toBe(true);
   });
-  it('adds Power, and +1 to each card of the hunter\'s suit', () => {
-    // Big Rhonda: blade, Power 5. Mall Santa is a freak: weak to blade, ignores pulse.
-    expect(hscore([['blade', 4], ['net', 6]], 'mall-santa', 'big-rhonda')).toBe(4 + 3 + 1 + 6 + 5);
+  it('a new hunter is dealt every hand', () => {
+    const s = setup({ hunters: { a: 'big-rhonda' } });
+    for (let r = 0; r < 3; r++) bids(s, { a: 0, b: 0, c: 0 });
+    expect(s.huntNo).toBe(2);
+    expect(s.players.every((p) => p.hunter && p.hunter !== PLAIN)).toBe(true);
   });
-  it('scoring abilities', () => {
-    expect(hscore([['net', 7], ['hack', 2]], 'mall-santa', 'lucky-seven')).toBe(14 + 2 + 2);
-    expect(hscore([['net', 1], ['hack', 2]], 'mall-santa', 'snake-eyes')).toBe(12 + 2 + 2);
-    expect(hscore([['pulse', 8], ['hack', 2]], 'mall-santa', 'doc-halfway')).toBe(4 + 2 + 4); // half, and no suit +1
-    expect(hscore([['blade', 5], ['hack', 2]], 'mall-santa', 'old-reliable')).toBe(5 + 5 + 1 + 2 + 3);
+  it('the hunter adds its Power, and nothing else', () => {
+    const rhonda = buildCatalog(['one']).hunters['one.hunter.big-rhonda'];
+    expect(rhonda.power).toBe(12);
+    const sc = scoreHand([g('blade', 4), g('net', 6)], mon('mall-santa'), [], config, rhonda);
+    expect(sc.total).toBe(4 + 3 + 6 + 12);
+    expect(sc.bonuses).toEqual([{ label: 'Big Rhonda Power', by: 12 }]);
   });
-  it('Bad Credit Benny pays no ante', () => {
-    const s = setup({ hunters: { a: 'bad-credit-benny' } });
-    expect(cash(s, 'a')).toBe(100);
-    expect(cash(s, 'b')).toBe(95);
-  });
-  it('The Coward gets this round\'s bid back on a fold', () => {
-    const s = setup({ hunters: { a: 'the-coward' } });
-    bids(s, { a: 5, b: 20, c: 20 });
-    act(s, { type: 'fold', player: 'a' });
-    expect(cash(s, 'a')).toBe(95);
-  });
-  it('Dead Man\'s Switch wins a tie outright', () => {
-    const s = setup({ monster: 'mall-santa', traits: ['odd-luck', 'even-keel'],
-      hands: { a: [['net', 9], ['hack', 4]], b: [['net', 9], ['hack', 4]], c: [['net', 1], ['hack', 2]] } });
-    // the real ability on a hunter with no Power or suit, so a and b score the same
-    s.cards.hunters['test.switch'] = { ...hs('dead-man-s-switch'), id: 'test.switch', power: 0, suit: 'none' as never };
-    s.players[0].hunter = 'test.switch';
+  it('the showdown shows every hunter', () => {
+    const s = setup({ hunters: { a: 'big-rhonda', b: 'snake-eyes' } });
     const ev = [0, 1, 2].flatMap(() => bids(s, { a: 0, b: 0, c: 0 }));
-    const sd = ev.find((e) => e.type === 'showdown')!;
-    expect(sd.winners).toEqual(['a']);
-    expect(cash(s, 'a')).toBe(95 + 15 + 20 - 5); // whole pot and bounty, then the next ante
+    expect(ev.find((e) => e.type === 'showdown')!.hunters).toMatchObject({ a: 'one.hunter.big-rhonda', b: 'one.hunter.snake-eyes', c: PLAIN });
   });
-  it('The Union Rep takes $10 more on a catch', () => {
-    const s = setup({ monster: 'mall-santa', traits: ['thick-hide', 'limping'],
-      hands: { a: [['blade', 10], ['blade', 9]], b: [['net', 1], ['hack', 2]], c: [['net', 3], ['hack', 4]] } });
-    s.cards.hunters['test.rep'] = { ...hs('the-union-rep'), id: 'test.rep', power: 0, suit: 'none' as never };
-    s.players[0].hunter = 'test.rep';
-    const bank = s.bankPaid;
-    [0, 1, 2].forEach(() => bids(s, { a: 0, b: 0, c: 0 }));
-    expect(cash(s, 'a')).toBe(95 + 15 + 20 + 10 - 5);
-    expect(s.bankPaid - bank).toBe(30);
-  });
-  it('The Accountant sees trait 2 before it flips, and only the Accountant', () => {
-    const s = setup({ hunters: { a: 'the-accountant' }, traits: ['sharp', 'jackpot'] });
-    expect(viewFor(s, 'a').peek).toBe('one.trait.jackpot');
-    expect(viewFor(s, 'b').peek).toBeNull();
-    bids(s, { a: 0, b: 0, c: 0 });
-    expect(viewFor(s, 'a').peek).toBe('one.trait.jackpot');
-    bids(s, { a: 0, b: 0, c: 0 });
-    expect(viewFor(s, 'a').peek).toBeNull();
+  it('every hunter has a Power from 2 to 12, and the checker catches a bad one', () => {
+    const hs = SETS.one.hunters;
+    expect(hs.length).toBe(18);
+    expect(Math.min(...hs.map((h) => h.power))).toBe(2);
+    expect(Math.max(...hs.map((h) => h.power))).toBe(12);
+    const bad = { ...SETS.one, hunters: [...hs, { id: 'x.hunter', name: 'X', power: 13, flavor: '' }] };
+    expect(checkSets([bad]).some((e) => e.includes('Power'))).toBe(true);
   });
 });
 
@@ -147,7 +108,7 @@ describe('a hand', () => {
   it('the boss is always the last hunt', () => {
     for (let seed = 1; seed < 30; seed++) {
       const { state } = createGame({ seed, players: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }] });
-      expect(state.decks.monsters.length).toBe(12); // still picking hunters, no monster drawn yet
+      expect(state.decks.monsters.length + 1).toBe(12);
       expect(state.cards.monsters[state.decks.monsters.at(-1)!].size).toBe('boss');
     }
   });
@@ -189,8 +150,7 @@ describe('a hand', () => {
     expect(() => act(s, { type: 'bid', player: 'a', amount: 7 })).toThrow();
   });
   it('a player at $0 after the ante stops all bidding until the showdown', () => {
-    const { state: s } = createGame({ seed: 3, players: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], config: { startingCash: 5 } });
-    const events = pickAll(s);
+    const { state: s, events } = createGame({ seed: 3, players: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], config: { startingCash: 5 } });
     expect(events.filter((e) => e.type === 'noBidding').length).toBe(3);
     expect(events.some((e) => e.type === 'showdown')).toBe(true);
     expect(s.players.length).toBe(2);
@@ -204,11 +164,11 @@ describe('a hand', () => {
     expect(cash(s, 'a')).toBe(85 + 25 + 20 - 5);
   });
   it('the best hand at or above the Threat wins pot and bounty; ties split, odd dollars stay', () => {
-    const s = setup({ monster: 'toast-drone', traits: ['limping', 'thick-hide'], hands: { a: [['net', 9], ['hack', 4]], b: [['hack', 9], ['net', 4]], c: [['net', 1], ['hack', 2]] } });
+    const s = setup({ monster: 'toast-drone', traits: ['limping', 'thick-hide'], hands: { a: [['net', 9], ['hack', 7]], b: [['hack', 9], ['net', 7]], c: [['net', 1], ['hack', 2]] } });
     bids(s, { a: 0, b: 0, c: 0 }); bids(s, { a: 0, b: 0, c: 0 });
     const ev = bids(s, { a: 0, b: 0, c: 0 });
     const sd = ev.find((e) => e.type === 'showdown')!;
-    expect(sd).toMatchObject({ caught: true, winners: ['a', 'b'], threat: 12, pot: 15, potShare: 7, bountyShare: 10 });
+    expect(sd).toMatchObject({ caught: true, winners: ['a', 'b'], threat: 15, pot: 15, potShare: 7, bountyShare: 10 });
     expect(cash(s, 'a')).toBe(95 + 17 - 5); // the next hand's ante is already paid
     expect(ev.find((e) => e.type === 'handEnd')).toMatchObject({ pot: 1 });
   });
@@ -219,14 +179,13 @@ describe('a hand', () => {
     expect(s.pot).toBe(15 + 15); // carried pot plus the new antes
   });
   it('Crowd Shy and Jackpot change the Threat and bounty', () => {
-    const s = setup({ monster: 'toast-drone', traits: ['crowd-shy', 'jackpot'], hands: { a: [['net', 9], ['hack', 7]], b: [['net', 1], ['hack', 1]], c: [['net', 2], ['hack', 2]] } });
+    const s = setup({ hunters: { a: 'big-rhonda' }, monster: 'toast-drone', traits: ['crowd-shy', 'jackpot'], hands: { a: [['net', 9], ['hack', 7]], b: [['net', 1], ['hack', 1]], c: [['net', 2], ['hack', 2]] } });
     let ev: ReturnType<typeof bids> = [];
     for (let r = 0; r < 3; r++) ev = bids(s, { a: 0, b: 0, c: 0 });
-    expect(ev.find((e) => e.type === 'showdown')).toMatchObject({ threat: 15, bounty: 40, winners: ['a'] });
+    expect(ev.find((e) => e.type === 'showdown')).toMatchObject({ threat: 18, bounty: 40, winners: ['a'] });
   });
   it('busted players are out; the game ends with one player left', () => {
     const { state } = createGame({ seed: 11, players: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], config: { startingCash: 5 } });
-    pickAll(state);
     expect(state.phase).toBe('GAME_OVER');
     expect(state.winners.length).toBeGreaterThan(0);
     expect(state.players.some((p) => p.out)).toBe(true);

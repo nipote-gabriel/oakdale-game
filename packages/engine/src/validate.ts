@@ -6,10 +6,6 @@ export const EFFECTS: Record<string, string[]> = {
   lowerTimes: ['by'], higherHalf: [], pairBonus: ['by'], suitedBonus: ['by'],
   weaknessBonus: ['to'], threat: ['by'], threatPerPlayer: ['by'], bountyTimes: ['by'],
 };
-/** Effects a hunter may use: every scoring effect above, plus these. */
-export const HUNTER_EFFECTS: Record<string, string[]> = {
-  ...EFFECTS, ignoredHalf: [], foldRefund: [], winsTies: [], peekTrait: [], noAnte: [], catchBonus: ['by'],
-};
 const SUITS = ['blade', 'pulse', 'net', 'hack'], CLASSES = ['machine', 'beast', 'program', 'freak'], SIZES = ['small', 'standard', 'big', 'boss'];
 
 export function checkSets(sets: CardSet[]): string[] {
@@ -26,10 +22,8 @@ export function checkSets(sets: CardSet[]): string[] {
     }
     for (const h of s.hunters) {
       seen(h.id);
-      if (!SUITS.includes(h.suit)) errs.push(`${h.id}: bad suit "${h.suit}"`);
-      if (!Number.isInteger(h.power) || h.power < 0) errs.push(`${h.id}: power must be a whole number, 0 or more`);
-      if ((h.rulesText === 'None') !== (h.ability.length === 0)) errs.push(`${h.id}: rules text and ability don't agree`);
-      checkEffects(h.id, h.ability, HUNTER_EFFECTS);
+      if (!Number.isInteger(h.power) || h.power < 2 || h.power > 12) errs.push(`${h.id}: Power must be a whole number from 2 to 12`);
+      if (!h.name) errs.push(`${h.id}: missing name`);
     }
     for (const t of s.traits) {
       seen(t.id);

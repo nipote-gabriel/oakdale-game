@@ -30,8 +30,8 @@ export function createGame(opts: CreateOptions): { state: GameState; events: Gam
   const cards = buildCatalog(opts.sets ?? ['one']);
   const s: GameState = {
     v: 3, seed: opts.seed, rng: opts.seed | 0, config, cards,
-    players: opts.players.map((p) => ({ id: p.id, name: p.name, cash: config.startingCash, hunter: null, offered: [] as string[], out: false, folded: false, hand: [], put: 0, bid: null, choice: null, pending: false })),
-    decks: { gear: [], traits: [], monsters: [] },
+    players: opts.players.map((p) => ({ id: p.id, name: p.name, cash: config.startingCash, hunter: null, out: false, folded: false, hand: [], put: 0, bid: null, choice: null, pending: false })),
+    decks: { gear: [], traits: [], monsters: [], hunters: [] },
     phase: 'BID', huntNo: 0, hunts: huntsIn(config), monster: null, traits: [], round: 0, pot: 0, topBid: 0, bankPaid: 0, bankReturned: 0, winners: [],
   };
   // the monster deck: the mix shuffled together, a boss at the bottom
@@ -42,18 +42,14 @@ export function createGame(opts: CreateOptions): { state: GameState; events: Gam
   s.decks.monsters = [...shuffle(s, [...pick('small'), ...pick('standard'), ...pick('big')]), ...bosses];
   s.hunts = s.decks.monsters.length;
   const events: GameEvent[] = [{ type: 'gameStart', players: s.players.map((p) => p.id), hunts: s.hunts }];
-  const hunters = shuffle(s, Object.keys(cards.hunters));
-  if (hunters.length < config.huntersDealt * s.players.length) throw new Error('not enough hunters');
-  s.phase = 'PICK';
-  for (const p of s.players) { p.offered = hunters.splice(0, config.huntersDealt); p.pending = true; }
-  events.push({ type: 'huntersDealt' });
+  if (Object.keys(cards.hunters).length < s.players.length) throw new Error('not enough hunters');
+  startHand(s, events);
   return { state: s, events };
 }
 
 const active = (s: GameState) => s.players.filter((p) => !p.out && !p.folded);
 const inGame = (s: GameState) => s.players.filter((p) => !p.out);
 export const hunterOf = (s: GameState, p: PlayerState) => (p.hunter ? s.cards.hunters[p.hunter] : undefined);
-const has = (s: GameState, p: PlayerState, effect: string) => hunterOf(s, p)?.ability.find((e) => e.do === effect);
 
 export const bidLimit = (s: GameState) => {
   const min = Math.min(...active(s).map((p) => p.cash));
@@ -67,14 +63,16 @@ function startHand(s: GameState, ev: GameEvent[]): void {
   s.traits = []; s.round = 1; s.topBid = 0;
   s.decks.gear = shuffle(s, Object.keys(s.cards.gear));
   s.decks.traits = shuffle(s, Object.keys(s.cards.traits));
+  s.decks.hunters = shuffle(s, Object.keys(s.cards.hunters));
   const paid: Record<string, number> = {};
   for (const p of s.players) {
-    p.folded = p.out; p.hand = []; p.put = 0; p.bid = null; p.choice = null; p.pending = false;
+    p.folded = p.out; p.hand = []; p.hunter = null; p.put = 0; p.bid = null; p.choice = null; p.pending = false;
     if (p.out) continue;
-    const a = has(s, p, 'noAnte') ? 0 : Math.min(s.config.ante, p.cash);
+    const a = Math.min(s.config.ante, p.cash);
     p.cash -= a; p.put += a; s.pot += a; paid[p.id] = a;
   }
   ev.push({ type: 'handStart', hunt: s.huntNo, hunts: s.hunts, ante: paid, pot: s.pot });
+  for (const p of s.players) if (!p.out) p.hunter = s.decks.hunters.shift()!;
   for (let i = 0; i < s.config.handSize; i++) for (const p of s.players) if (!p.out) p.hand.push(s.decks.gear.shift()!);
   s.monster = s.decks.monsters.shift()!;
   ev.push({ type: 'monsterFlipped', monster: s.monster });
@@ -102,14 +100,9 @@ function advance(s: GameState, ev: GameEvent[]): void {
 function pay(s: GameState, winners: PlayerState[], bounty: number) {
   const n = winners.length;
   const potShare = Math.floor(s.pot / n), bountyShare = Math.floor(bounty / n);
-  const extra: Record<string, number> = {};
-  for (const w of winners) {
-    const x = (has(s, w, 'catchBonus')?.by as number | undefined) ?? 0;
-    w.cash += potShare + bountyShare + x; s.bankPaid += x;
-    if (x) extra[w.id] = x;
-  }
+  for (const w of winners) w.cash += potShare + bountyShare;
   s.pot -= potShare * n; s.bankPaid += bountyShare * n;
-  return { potShare, bountyShare, extra };
+  return { potShare, bountyShare };
 }
 
 function showdown(s: GameState, ev: GameEvent[]) {
@@ -120,11 +113,9 @@ function showdown(s: GameState, ev: GameEvent[]) {
   const scores = Object.fromEntries(ps.map((p) => [p.id, scoreHand(p.hand.map((g) => s.cards.gear[g]), m, traits, s.config, hunterOf(s, p))]));
   const best = Math.max(...ps.map((p) => scores[p.id].total));
   const caught = best >= threat;
-  let winners = caught ? ps.filter((p) => scores[p.id].total === best) : [];
-  const tieBreakers = winners.filter((p) => has(s, p, 'winsTies'));
-  if (winners.length > 1 && tieBreakers.length) winners = tieBreakers;
+  const winners = caught ? ps.filter((p) => scores[p.id].total === best) : [];
   const pot = s.pot;
-  const shares = caught ? pay(s, winners, bounty) : { potShare: 0, bountyShare: 0, extra: {} };
+  const shares = caught ? pay(s, winners, bounty) : { potShare: 0, bountyShare: 0 };
   ev.push({ type: 'showdown', monster: m.id, traits: [...s.traits], hunters: Object.fromEntries(ps.map((p) => [p.id, p.hunter])), hands: Object.fromEntries(ps.map((p) => [p.id, p.hand])), scores, threat, bounty, best, caught, winners: winners.map((w) => w.id), pot, ...shares, carried: s.pot });
   endHand(s, ev);
 }
@@ -146,7 +137,6 @@ function endGame(s: GameState, ev: GameEvent[]) {
 export function legalActions(s: GameState, player: string): Action[] {
   const p = s.players.find((x) => x.id === player);
   if (!p || !p.pending) return [];
-  if (s.phase === 'PICK') return p.offered.map((h) => ({ type: 'pickHunter', player, hunter: h }));
   if (s.phase === 'BID') {
     const out: Action[] = [];
     for (let a = 0; a <= bidLimit(s); a += s.config.bidStep) out.push({ type: 'bid', player, amount: a });
@@ -168,16 +158,6 @@ export function applyActionInPlace(s: GameState, a: Action): GameEvent[] {
   if (!p) throw new IllegalAction('no such player');
   if (!p.pending) throw new IllegalAction("it isn't your turn");
   const ev: GameEvent[] = [];
-  if (s.phase === 'PICK') {
-    if (a.type !== 'pickHunter' || !p.offered.includes(a.hunter)) throw new IllegalAction('pick one of your two hunters');
-    p.hunter = a.hunter; p.pending = false;
-    ev.push({ type: 'hunterLocked', player: p.id });
-    if (playersToAct(s).length === 0) {
-      ev.push({ type: 'huntersRevealed', picks: Object.fromEntries(s.players.map((x) => [x.id, x.hunter])) });
-      startHand(s, ev);
-    }
-    return ev;
-  }
   if (s.phase === 'BID') {
     if (a.type !== 'bid') throw new IllegalAction('choose a bid');
     if (!Number.isInteger(a.amount) || a.amount < 0 || a.amount > bidLimit(s) || a.amount % s.config.bidStep) throw new IllegalAction(`bid $0 to $${bidLimit(s)} in steps of $${s.config.bidStep}`);
@@ -215,10 +195,7 @@ function revealChoices(s: GameState, ev: GameEvent[]) {
   for (const p of ps) {
     choices[p.id] = p.choice!;
     if (p.choice === 'match') { const d = s.topBid - p.bid!; p.cash -= d; p.put += d; s.pot += d; p.bid = s.topBid; }
-    else {
-      p.folded = true;
-      if (has(s, p, 'foldRefund') && p.bid) { p.cash += p.bid; p.put -= p.bid; s.pot -= p.bid; choices[p.id] = 'foldRefund'; }
-    }
+    else p.folded = true;
     p.choice = null;
   }
   ev.push({ type: 'choicesRevealed', round: s.round, choices, pot: s.pot });
@@ -228,8 +205,8 @@ function revealChoices(s: GameState, ev: GameEvent[]) {
     const m = s.cards.monsters[s.monster!];
     const bounty = bountyOf(m, s.traits.map((t) => s.cards.traits[t]));
     const pot = s.pot;
-    const { extra } = pay(s, [w], bounty);
-    ev.push({ type: 'lastOneIn', player: w.id, monster: m.id, traits: [...s.traits], pot, bounty, extra: extra[w.id] ?? 0 });
+    pay(s, [w], bounty);
+    ev.push({ type: 'lastOneIn', player: w.id, monster: m.id, traits: [...s.traits], pot, bounty });
     return endHand(s, ev);
   }
   advance(s, ev);

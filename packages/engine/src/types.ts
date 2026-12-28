@@ -3,11 +3,11 @@ import type { Config } from './config.js';
 
 export interface Catalog { gear: Record<string, GearCard>; monsters: Record<string, MonsterCard>; traits: Record<string, TraitCard>; hunters: Record<string, HunterCard> }
 
-export type Phase = 'PICK' | 'BID' | 'MATCH' | 'GAME_OVER';
+export type Phase = 'BID' | 'MATCH' | 'GAME_OVER';
 
 export interface PlayerState {
   id: string; name: string; cash: number;
-  hunter: string | null; offered: string[]; // the hunters dealt to choose from
+  hunter: string | null; // dealt face down each hand, with the gear
   out: boolean;        // busted out of the game
   folded: boolean;     // out of this hand
   hand: string[];      // gear ids
@@ -20,7 +20,7 @@ export interface PlayerState {
 export interface GameState {
   v: 3; seed: number; rng: number; config: Config; cards: Catalog;
   players: PlayerState[];
-  decks: { gear: string[]; traits: string[]; monsters: string[] };
+  decks: { gear: string[]; traits: string[]; monsters: string[]; hunters: string[] };
   phase: Phase;
   huntNo: number; hunts: number;
   monster: string | null; traits: string[];
@@ -31,7 +31,6 @@ export interface GameState {
 }
 
 export type Action =
-  | { type: 'pickHunter'; player: string; hunter: string }
   | { type: 'bid'; player: string; amount: number }
   | { type: 'match'; player: string }
   | { type: 'fold'; player: string };

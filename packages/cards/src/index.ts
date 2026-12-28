@@ -16,7 +16,7 @@ export interface TraitEffect { do: string; [setting: string]: unknown }
 export interface GearCard { id: string; suit: Suit; number: number }
 export interface MonsterCard { id: string; name: string; size: Size; class: MonsterClass; threat: number; bounty: number; flavor: string }
 export interface TraitCard { id: string; name: string; rulesText: string; effects: TraitEffect[] }
-export interface HunterCard { id: string; name: string; suit: Suit; power: number; rulesText: string; ability: TraitEffect[]; flavor: string }
+export interface HunterCard { id: string; name: string; power: number; flavor: string }
 export interface CardSet { id: string; name: string; version: number; gear: GearCard[]; monsters: MonsterCard[]; traits: TraitCard[]; hunters: HunterCard[] }
 
 export const SETS: Record<string, CardSet> = {

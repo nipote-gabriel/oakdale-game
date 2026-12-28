@@ -9,8 +9,7 @@ const effects = (traits: TraitCard[]): Fx[] => traits.flatMap((t) => t.effects.m
 
 /** Scores a hunter and a hand of gear against a monster and the traits turned over so far, in rule-book order. */
 export function scoreHand(hand: GearCard[], monster: MonsterCard, traits: TraitCard[], cfg: Config, hunter?: HunterCard): Score {
-  const fx: Fx[] = [...effects(traits), ...(hunter ? hunter.ability.map((e) => ({ ...e, from: hunter.name })) : [])];
-  const halfIgnored = fx.some((e) => e.do === 'ignoredHalf');
+  const fx: Fx[] = effects(traits);
   const cls = CLASSES[monster.class];
   const wfx = fx.filter((e) => e.do === 'weaknessBonus');
   const weak = wfx.reduce((v, e) => Math.max(v, e.to as number), cfg.weaknessBonus);
@@ -21,13 +20,11 @@ export function scoreHand(hand: GearCard[], monster: MonsterCard, traits: TraitC
     for (const e of fx) if (e.do === 'setValue' && (e.numbers as number[]).includes(g.number)) { c.value = e.to as number; c.notes.push(`${e.from}: counts ${c.value}`); }
     // 2. ignored suit
     if (g.suit === cls.ignores) {
-      if (halfIgnored) { c.value = Math.floor(c.value / 2); c.notes.push(`ignored suit: half`); }
-      else { c.value = 0; c.notes.push('ignored suit: 0'); }
+      c.value = 0; c.notes.push('ignored suit: 0');
       c.ignored = true; return c;
     }
     // 3. bonuses
     if (g.suit === cls.weakTo) { c.value += weak; c.notes.push(weakNote); }
-    if (hunter && g.suit === hunter.suit) { c.value += cfg.matchBonus; c.notes.push(`match +${cfg.matchBonus}`); }
     for (const e of fx) {
       if (e.do === 'suitBonus' && e.suit === g.suit) { c.value += e.by as number; c.notes.push(`${e.from} +${e.by}`); }
       if (e.do === 'parityBonus' && (g.number % 2 === 1) === (e.parity === 'odd')) { c.value += e.by as number; c.notes.push(`${e.from} +${e.by}`); }
@@ -53,7 +50,7 @@ export function scoreHand(hand: GearCard[], monster: MonsterCard, traits: TraitC
       if (e.do === 'suitedBonus' && hand[0].suit === hand[1].suit) bonuses.push({ label: e.from, by: e.by as number });
     }
   }
-  if (hunter && hunter.power) bonuses.push({ label: 'Power', by: hunter.power });
+  if (hunter) bonuses.push({ label: `${hunter.name} Power`, by: hunter.power });
   const total = cards.reduce((t, c) => t + c.value, 0) + bonuses.reduce((t, b) => t + b.by, 0);
   return { total, cards: cards.map(({ ignored: _i, ...c }) => c), bonuses };
 }

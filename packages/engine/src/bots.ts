@@ -17,16 +17,16 @@ export function winChance(v: PlayerView, cards: Catalog, rnd: () => number, samp
   const myHunter = v.myHunter ? cards.hunters[v.myHunter] : undefined;
   let wins = 0;
   for (let n = 0; n < samples; n++) {
-    const d = [...deck], tp = [...traitPool];
+    const d = [...deck], tp = [...traitPool], hp = Object.keys(cards.hunters).filter((h) => h !== v.myHunter);
     const take = <T>(a: T[]) => a.splice(Math.floor(rnd() * a.length), 1)[0];
-    const future = Array.from({ length: need }, (_, i) => (i === 0 && v.peek ? (tp.splice(tp.indexOf(v.peek), 1), v.peek) : take(tp)));
+    const future = Array.from({ length: need }, () => take(tp));
     const traits = [...v.traits, ...future].map((t) => cards.traits[t]);
     const threat = threatOf(m, traits, others.length + 1);
     const me = scoreHand(mine, m, traits, v.config, myHunter).total;
     if (me < threat) continue;
     let best = 0, ties = 0;
     for (let o = 0; o < others.length; o++) {
-      const h = others[o].hunter ? cards.hunters[others[o].hunter!] : undefined;
+      const h = cards.hunters[take(hp)];
       const sc = scoreHand([cards.gear[take(d)], cards.gear[take(d)]], m, traits, v.config, h).total;
       if (sc > best) { best = sc; ties = 0; }
       if (sc === best) ties++;
@@ -37,12 +37,6 @@ export function winChance(v: PlayerView, cards: Catalog, rnd: () => number, samp
 }
 
 export function botAct(v: PlayerView, legal: Action[], cards: Catalog, rnd: () => number, t: BotTraits): Action {
-  if (v.phase === 'PICK') {
-    // a rough worth: Power, plus a little for an ability, plus taste
-    const worth = (id: string) => cards.hunters[id].power + (cards.hunters[id].ability.length ? 2.5 : 0) + rnd() * 2;
-    const picks = legal.filter((a): a is Extract<Action, { type: 'pickHunter' }> => a.type === 'pickHunter');
-    return picks.reduce((b, a) => (worth(a.hunter) > worth(b.hunter) ? a : b));
-  }
   const p = winChance(v, cards, rnd);
   const step = v.config.bidStep;
   const bounty = v.bounty ?? 0;

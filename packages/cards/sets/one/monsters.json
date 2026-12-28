@@ -4,7 +4,7 @@
   "name": "Toast Drone",
   "size": "small",
   "class": "machine",
-  "threat": 12,
+  "threat": 15,
   "bounty": 20,
   "flavor": "Burns everything, including bridges."
  },
@@ -13,7 +13,7 @@
   "name": "Pop-Up Ad",
   "size": "small",
   "class": "program",
-  "threat": 12,
+  "threat": 15,
   "bounty": 20,
   "flavor": "You can't close it. You can only hunt it."
  },
@@ -22,7 +22,7 @@
   "name": "Sewer Gator",
   "size": "small",
   "class": "beast",
-  "threat": 13,
+  "threat": 16,
   "bounty": 20,
   "flavor": "Bigger than the rumor."
  },
@@ -31,7 +31,7 @@
   "name": "Mall Santa",
   "size": "small",
   "class": "freak",
-  "threat": 13,
+  "threat": 16,
   "bounty": 20,
   "flavor": "Knows if you've been bad. Hates it."
  },
@@ -40,7 +40,7 @@
   "name": "Smart Fridge Prime",
   "size": "small",
   "class": "machine",
-  "threat": 13,
+  "threat": 16,
   "bounty": 20,
   "flavor": "Has opinions about your yogurt."
  },
@@ -49,7 +49,7 @@
   "name": "Haunted Tote Bag",
   "size": "small",
   "class": "freak",
-  "threat": 12,
+  "threat": 15,
   "bounty": 20,
   "flavor": "It holds more than groceries."
  },
@@ -58,7 +58,7 @@
   "name": "Customer Support",
   "size": "standard",
   "class": "program",
-  "threat": 15,
+  "threat": 18,
   "bounty": 35,
   "flavor": "Your hunt is important to us."
  },
@@ -67,7 +67,7 @@
   "name": "Subway Swan",
   "size": "standard",
   "class": "beast",
-  "threat": 15,
+  "threat": 18,
   "bounty": 35,
   "flavor": "Nobody remembers it boarding."
  },
@@ -76,7 +76,7 @@
   "name": "Deepfake Dave",
   "size": "standard",
   "class": "program",
-  "threat": 16,
+  "threat": 19,
   "bounty": 35,
   "flavor": "Looks like Dave. Isn't."
  },
@@ -85,7 +85,7 @@
   "name": "The Open Mic",
   "size": "standard",
   "class": "freak",
-  "threat": 16,
+  "threat": 19,
   "bounty": 35,
   "flavor": "It has a tight five. Run."
  },
@@ -94,7 +94,7 @@
   "name": "Repo Mech",
   "size": "standard",
   "class": "machine",
-  "threat": 15,
+  "threat": 18,
   "bounty": 35,
   "flavor": "Here for your car, your house and you."
  },
@@ -103,7 +103,7 @@
   "name": "Rooftop Wolf",
   "size": "standard",
   "class": "beast",
-  "threat": 16,
+  "threat": 19,
   "bounty": 35,
   "flavor": "Howls at the billboards."
  },
@@ -112,7 +112,7 @@
   "name": "The Landlord",
   "size": "big",
   "class": "freak",
-  "threat": 18,
+  "threat": 21,
   "bounty": 60,
   "flavor": "The rent is due. Forever."
  },
@@ -121,7 +121,7 @@
   "name": "Grid Wyrm",
   "size": "big",
   "class": "beast",
-  "threat": 19,
+  "threat": 22,
   "bounty": 60,
   "flavor": "Lives in the power lines. Eats the lights."
  },
@@ -130,7 +130,7 @@
   "name": "Firewall Golem",
   "size": "big",
   "class": "program",
-  "threat": 18,
+  "threat": 21,
   "bounty": 60,
   "flavor": "Nothing gets in. Nothing gets out."
  },
@@ -139,7 +139,7 @@
   "name": "Self-Driving Hearse",
   "size": "big",
   "class": "machine",
-  "threat": 19,
+  "threat": 22,
   "bounty": 60,
   "flavor": "It always arrives on time."
  },
@@ -148,7 +148,7 @@
   "name": "The Last Mall",
   "size": "boss",
   "class": "machine",
-  "threat": 22,
+  "threat": 26,
   "bounty": 100,
   "flavor": "Every store is open. None of them sell anything."
  },
@@ -157,7 +157,7 @@
   "name": "The Algorithm",
   "size": "boss",
   "class": "program",
-  "threat": 22,
+  "threat": 26,
   "bounty": 100,
   "flavor": "It already knows how this ends."
  },
@@ -166,7 +166,7 @@
   "name": "Mother of Moths",
   "size": "boss",
   "class": "freak",
-  "threat": 22,
+  "threat": 26,
   "bounty": 100,
   "flavor": "Drawn to every light in the city."
  }
