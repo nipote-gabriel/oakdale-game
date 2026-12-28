@@ -5,8 +5,8 @@ import { LocalGame, ME, type Moment } from './local';
 let current: LocalGame | null = null;
 export const currentGame = () => current;
 
-export function App() {
-  const [game, setGame] = useState<LocalGame | null>(() => (current = LocalGame.load()));
+export function App({ initial }: { initial?: unknown }) {
+  const [game, setGame] = useState<LocalGame | null>(() => (current = LocalGame.load(initial ?? undefined)));
   if (!game) return <Start onStart={(n) => setGame((current = LocalGame.start(n)))} />;
   return <Game key={game.state.rng ^ game.n} game={game} onNew={() => { LocalGame.clear(); current = null; setGame(null); }} />;
 }

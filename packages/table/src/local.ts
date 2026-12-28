@@ -29,14 +29,15 @@ export class LocalGame {
     const g = new LocalGame({ state, bots: Object.fromEntries(names.slice(1).map((p) => [p.id, makeBot(r)])), log: [], n: 0 });
     g.record(events); g.save(); return g;
   }
-  static load(): LocalGame | null {
+  saved(): Saved { return { state: this.state, bots: this.bots, log: this.log, n: this.n }; }
+  static load(data?: unknown): LocalGame | null {
     try {
-      const d = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null') as Saved | null;
+      const d = (data ?? JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null')) as Saved | null;
       return d?.state?.players ? new LocalGame(d) : null;
     } catch { return null; }
   }
   static clear() { try { localStorage.removeItem(SAVE_KEY); } catch { /* no storage */ } }
-  private save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ state: this.state, bots: this.bots, log: this.log, n: this.n })); } catch { /* blocked */ } }
+  private save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.saved())); } catch { /* blocked */ } }
 
   subscribe(fn: () => void) { this.listeners.add(fn); this.schedule(); return () => { this.listeners.delete(fn); }; }
   get = () => this.snap;
