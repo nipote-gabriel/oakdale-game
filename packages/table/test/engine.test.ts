@@ -88,13 +88,13 @@ describe('alliances', () => {
     const ev = ally(s);
     expect(ev.some((e) => e.type === 'ally')).toBe(true);
     expect(s.phase).toBe('STAND');
-    expect(toAct(s)).toEqual(['c']);
+    expect(toAct(s).sort()).toEqual(['a', 'b', 'c']); // alliance members choose too
   });
   it('the alliance plays one hand from all its cards (a 7 and a 7 make a pair) and splits as agreed', () => {
     const s = three([{ id: 'c2', rank: 2, color: 'red' }, { id: 'c8', rank: 8, color: 'blue' }]);
     ally(s);
     const before = { a: hand(s, 'a').score, b: hand(s, 'b').score };
-    const ev = apply(s, { type: 'stand', player: 'c', show: true });
+    const ev = stand(s, { a: true, b: true, c: true });
     const r = ev.find((e) => e.type === 'reveal')!;
     expect(r.winners).toEqual(['A1']);
     expect(r.sides.A1).toEqual(['a', 'b']);
@@ -108,7 +108,7 @@ describe('alliances', () => {
     const s = three([{ id: 'c2', rank: 2, color: 'red' }]);
     ally(s);
     const before = { a: hand(s, 'a').score, b: hand(s, 'b').score };
-    const ev = apply(s, { type: 'stand', player: 'c', show: false });
+    const ev = stand(s, { a: true, b: true, c: false });
     expect(ev.some((e) => e.type === 'reveal')).toBe(false);
     expect(hand(s, 'a').score - before.a).toBe(10 + 7);
     expect(hand(s, 'b').score - before.b).toBe(5 + 7);
@@ -116,7 +116,7 @@ describe('alliances', () => {
   it('a lone fighter with a better hand beats the alliance and battles both of them', () => {
     const s = three([{ id: 'c11', rank: 11, color: 'red' }, { id: 'c9', rank: 9, color: 'blue' }]); // 9-10-11 in a row
     ally(s);
-    const ev = apply(s, { type: 'stand', player: 'c', show: true });
+    const ev = stand(s, { a: true, b: true, c: true });
     expect(ev.find((e) => e.type === 'reveal')!.winners).toEqual(['c']);
     expect(ev.find((e) => e.type === 'battle')!.attacks.map((x) => x.owner).sort()).toEqual(['a', 'b']);
   });
@@ -130,7 +130,37 @@ describe('alliances', () => {
     apply(s, { type: 'propose', player: 'b', with: ['c'], give: { 'm.green-10': 'b', 'm.yellow-5': 'c' } });
     apply(s, { type: 'answer', player: 'c', accept: true });
     expect(s.phase).toBe('STAND');
-    expect(toAct(s)).toEqual(['a']);
+    expect(toAct(s).sort()).toEqual(['a', 'b', 'c']);
+  });
+  it('one member can back out: the partner fights alone and takes the deserter\'s promised cards', () => {
+    const s = three([{ id: 'c2', rank: 2, color: 'red' }, { id: 'c8', rank: 8, color: 'blue' }]);
+    ally(s);
+    const ev = stand(s, { a: true, b: false, c: true });
+    const r = ev.find((e) => e.type === 'reveal')!;
+    expect(Object.keys(r.sides).sort()).toEqual(['a', 'c']); // no alliance left
+    // a alone: 7 + board 10, 5 = High 10 with 7; c: 8, 2 + board = High 10 with 8, so c wins
+    expect(r.winners).toEqual(['c']);
+    expect(ev.find((e) => e.type === 'battle')!.attacks.map((x) => x.owner)).toEqual(['a']);
+  });
+  it('a member who backs out of a 3-way alliance leaves the other two with all the cards', () => {
+    const s = createGame(5, ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id }))).state;
+    s.middle = [{ id: 'm1', rank: 10, color: 'green' }, { id: 'm2', rank: 5, color: 'yellow' }];
+    for (const id of ['a', 'b', 'c', 'd']) hand(s, id).hand.unshift({ id: id + '2', rank: 2, color: 'red' });
+    lay(s, { a: ['a2'], b: ['b2'], c: ['c2'], d: ['d2'] });
+    apply(s, { type: 'propose', player: toAct(s)[0], with: ['b', 'c'].filter((x) => x !== toAct(s)[0]).concat(toAct(s)[0] === 'a' ? [] : ['a']).slice(0, 2), give: { m1: 'b', m2: 'c' } });
+    for (const id of toAct(s)) apply(s, { type: 'answer', player: id, accept: true });
+    while (s.phase === 'PROPOSE') apply(s, { type: 'pass', player: toAct(s)[0] });
+    const ev = stand(s, { a: true, b: false, c: true, d: false });
+    expect(ev.some((e) => e.type === 'reveal')).toBe(false);
+    const takes = ev.filter((e) => e.type === 'take');
+    expect(takes.map((t) => t.player).sort()).toEqual(['a', 'c']);
+    expect(takes.flatMap((t) => t.cards.map((c) => c.id)).sort()).toEqual(['m1', 'm2']);
+  });
+  it('if every member backs out, the alliance is gone', () => {
+    const s = three([{ id: 'c2', rank: 2, color: 'red' }]);
+    ally(s);
+    const ev = stand(s, { a: false, b: false, c: true });
+    expect(ev.find((e) => e.type === 'take')).toMatchObject({ player: 'c', why: 'folds' });
   });
 });
 

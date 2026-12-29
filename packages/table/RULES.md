@@ -15,8 +15,9 @@ A bluffing card game for 2 to 5 players. It's a Goofspiel (GOPS) variant: you bi
 3. **Deals.** If nobody laid cards, the middle stays for the next round. If only one player did, they take the middle. Otherwise, in turn, each player who laid cards and isn't in a deal yet may **offer a deal to any players they choose** (who are also in and not yet in a deal), saying who takes which middle card. **Only the players offered the deal answer**, so nobody left out can veto it. There can be several alliances.
    - **A deal with everyone still in:** the middle is split that way, the pot is shared evenly (odd points stay in it), and nobody shows.
    - **Otherwise it's an alliance.** Its members play **one hand made from all their laid cards** plus the middle. If it wins, they split the middle as agreed and share the pot evenly. Cards they kill in battle go one at a time to whichever member has gained the least so far.
-4. **Fight or back down.** Everyone not in a deal chooses at the same time:
+4. **Fight or back down.** Everyone still in, alliance members included, chooses at the same time:
    - **Back down:** you lose the cards you laid, and nobody scores them.
+   - **Backing out of an alliance:** your partners carry on without you, and the middle cards you were promised go to whichever of them has been promised least. An alliance down to one player is just that player. If every member backs out, the alliance is gone.
    - **Fight:** you play your own hand. The best hand (an alliance's combined hand, or a lone fighter's) takes the middle and the pot. If only one side is left, it takes both. If the best hands tie, or everyone backs down, the middle and the pot stay for the next round.
 5. **Battle.** The showdown winner attacks every numbered card the losers laid. For each, roll two dice: **at or above the card's number kills it**, and the winner scores it. A card that survives is discarded and nobody scores it.
 

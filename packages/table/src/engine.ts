@@ -202,10 +202,9 @@ function advance(s: State, ev: Ev[]): void {
   const free = loners(s).map((p) => p.id);
   s.proposers = s.proposers.filter((id) => free.includes(id) && free.length > 1);
   if (s.proposers.length) { s.phase = 'PROPOSE'; return; }
-  // the deals are done: everyone not in an alliance fights or backs down
+  // the deals are done: everyone still in, allied or not, fights or backs down at once
   s.phase = 'STAND';
-  for (const p of contenders(s)) p.stand = allianceOf(s, p.id) ? 'show' : null;
-  if (!loners(s).length) resolveStand(s, ev);
+  for (const p of contenders(s)) p.stand = null;
 }
 function take(s: State, ev: Ev[], p: Player, cards: Card[], why: 'alone' | 'showdown' | 'deal' | 'folds' | 'unopposed', spoils: Card[] = [], pot = s.pot) {
   p.won.push(...cards, ...spoils);
@@ -226,9 +225,21 @@ function payAlliance(s: State, ev: Ev[], a: Alliance, why: 'deal' | 'showdown' |
   for (const m of a.members) take(s, ev, s.players.find((p) => p.id === m)!, got[m], why, extra[m], share);
 }
 function resolveStand(s: State, ev: Ev[]): void {
-  const fighters = loners(s);
-  if (fighters.length) ev.push({ type: 'stands', choices: Object.fromEntries(fighters.map((p) => [p.id, p.stand!])) });
-  for (const p of fighters) if (p.stand === 'fold') p.backedDown = true;
+  const all = contenders(s);
+  ev.push({ type: 'stands', choices: Object.fromEntries(all.map((p) => [p.id, p.stand!])) });
+  for (const p of all) if (p.stand === 'fold') p.backedDown = true;
+  // anyone who backs out of an alliance leaves it; their promised cards go to the partners who stay
+  for (const a of s.alliances) {
+    const stay = a.members.filter((m) => !s.players.find((p) => p.id === m)!.backedDown);
+    if (stay.length && stay.length < a.members.length) {
+      for (const c of s.middle) if (!stay.includes(a.give[c.id])) {
+        a.give[c.id] = [...stay].sort((x, y) => points(s.middle.filter((m) => a.give[m.id] === x)) - points(s.middle.filter((m) => a.give[m.id] === y)))[0];
+      }
+    }
+    a.members = stay;
+  }
+  // an alliance down to one player is just that player
+  s.alliances = s.alliances.filter((a) => a.members.length > 1);
   const sides = [
     ...s.alliances.map((a, i) => ({ id: `A${i + 1}`, members: a.members, alliance: a as Alliance | undefined })),
     ...loners(s).map((p) => ({ id: p.id, members: [p.id], alliance: undefined as Alliance | undefined })),

@@ -39,8 +39,9 @@ export function Rules() {
         <li><b>Lay 0 to 4 cards face down,</b> everyone at once. Laying cards <b>costs 5 points</b>, which go into the pot. Laying none is free. You see how many the others laid, not which.</li>
         <li><b>Deals.</b> In turn, each player who laid cards and isn't in a deal yet may offer one to <b>any players they pick</b>: who takes which middle card. Only those players have to accept, so nobody else can veto it. There can be several alliances.
           <ul><li>A deal with everyone still in: the middle is split, the pot is shared, and nobody shows.</li>
+          <li>Alliance members can still back out before the fight (see below).</li>
           <li>Otherwise it's an <b>alliance</b>: its members play <b>one hand from all their laid cards</b> (plus the middle), and split the middle as agreed if it wins.</li></ul></li>
-        <li><b>Fight or back down.</b> Everyone not in a deal chooses at once. Backing down loses your cards. Fighting risks them: each fighter plays alone, and the best hand takes the middle and the pot.</li>
+        <li><b>Fight or back down.</b> Everyone still in chooses at once, alliance members too. Backing down loses your cards. If you back out of an alliance, your partners carry on without you and take the cards you were promised; if they all back out, the alliance is gone. Fighting risks your cards: the best hand takes the middle and the pot.</li>
         <li><b>Battle.</b> The winner attacks every numbered card the losers laid. Roll two dice: <b>at or above the card's number kills it</b>, and the winner scores it. A card that survives is just discarded.</li>
       </ol>
       <p>Best to worst: win a showdown, take a deal, back down, lose a showdown.</p>
@@ -130,7 +131,7 @@ function Seat({ p, v }: { p: View['players'][number]; v: View }) {
   const al = v.alliances.find((a) => a.members.includes(p.id));
   if (v.phase === 'PLAY') status = p.waiting ? 'thinking…' : p.handSize || p.laid ? 'locked in' : 'out of cards';
   if (v.phase === 'PROPOSE') status = p.waiting ? 'thinking about a deal…' : '';
-  if (v.phase === 'STAND') status = p.waiting ? 'fight or back down?' : al ? 'in a deal' : p.laid ? 'decided' : '';
+  if (v.phase === 'STAND') status = p.waiting ? 'fight or back down?' : p.laid ? 'decided' : '';
   if (p.backedDown) status = 'backed down';
   if (v.phase === 'RESPOND') status = v.offer?.by === p.id ? 'offered a deal' : p.waiting ? 'deciding…' : v.offer?.with.includes(p.id) ? 'answered' : al ? 'in a deal' : '';
   return (
@@ -228,13 +229,17 @@ function Actions({ v, game, name }: { v: View; game: LocalGame; name: (id: strin
   } else if (v.phase === 'STAND') {
     if (v.myTurn) {
       const risk = points(v.played);
-      const deals = v.alliances.map((a) => list(a.members.map(name)));
+      const myAl = v.alliances.find((a) => a.members.includes(ME));
+      const deals = v.alliances.filter((a) => a !== myAl).map((a) => list(a.members.map(name)));
+      const partners = myAl ? list(myAl.members.filter((m) => m !== ME).map(name)) : '';
       bar = (
         <div className="actions">
-          <p className="note"><b>{deals.length ? `${deals.join('; ')} made a deal.` : 'No deal.'}</b> {deals.length ? 'Fight on your own, or back down and lose your cards.' : 'Show your cards, or back down and lose them.'} If you lose, the winner battles your numbered cards ({risk} pts).</p>
+          <p className="note">{myAl
+            ? <><b>You're in a deal with {partners}.</b> {deals.length ? `${deals.join('; ')} also made a deal. ` : ''}Fight together, or back out and lose your cards; anyone who stays carries on without you.</>
+            : <><b>{deals.length ? `${deals.join('; ')} made a deal.` : 'No deal.'}</b> {deals.length ? 'Fight on your own, or back down and lose your cards.' : 'Show your cards, or back down and lose them.'}</>} If you lose, the winner battles your numbered cards ({risk} pts).</p>
           <div className="btn-row">
-            <button className="btn ghost" onClick={() => game.act({ type: 'stand', show: false })}>Back down</button>
-            <button className="btn hot" onClick={() => game.act({ type: 'stand', show: true })}>{deals.length ? 'Fight' : 'Show my cards'}</button>
+            <button className="btn ghost" onClick={() => game.act({ type: 'stand', show: false })}>{myAl ? 'Back out' : 'Back down'}</button>
+            <button className="btn hot" onClick={() => game.act({ type: 'stand', show: true })}>{myAl || deals.length ? 'Fight' : 'Show my cards'}</button>
           </div>
         </div>
       );

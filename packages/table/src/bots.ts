@@ -121,6 +121,10 @@ export function botAct(v: View, bot: Bot, r: () => number): Action {
     const ids = free.map((f) => f.id);
     return { type: 'propose', player: me, with: ids, give: split(ids, p * total * 1.1 - share) };
   }
+  if (v.phase === 'STAND' && v.alliances.some((x) => x.members.includes(me))) {
+    // in an alliance: stay unless our combined hand looks hopeless
+    return { type: 'stand', player: me, show: !(p < 0.18 && r() > bot.bluff) };
+  }
   if (v.phase === 'STAND') {
     const spoils = rivals.reduce((t, x) => t + x.laid * 2, 0);
     const show = p * (total + spoils) - (1 - p) * atRisk(v.played) * 1.5;
