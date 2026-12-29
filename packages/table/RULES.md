@@ -14,8 +14,13 @@ A bluffing card game for 2 to 5 players. It's a Goofspiel (GOPS) variant: you bi
 3. **Deal.** If nobody laid cards, the middle stays for the next round. If only one player did, they take the middle. Otherwise, each player who laid cards gets one chance, in turn, to **offer a deal**: who takes which middle card. Everyone else who laid cards must accept. If they do, the middle is split that way and nobody shows.
 4. **Show or back down.** If no deal is accepted, everyone still in chooses at the same time:
    - **Back down:** your laid cards are lost, and nobody scores them.
-   - **Show:** the best hand takes the middle *and* scores every numbered card the losers laid. If only one player shows, they take the middle. If the best hands tie, or everyone backs down, the middle stays for the next round.
-5. The cards you laid are used up, whatever happened.
+   - **Show:** the best hand takes the middle. If only one player shows, they take the middle. If the best hands tie, or everyone backs down, the middle stays for the next round.
+5. **Battle.** The showdown winner attacks every numbered card the losers laid. For each, roll two dice: **at or above the card's number kills it**, and the winner scores it. A card that survives is discarded and nobody scores it.
+
+   | Card | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
+   |---|---|---|---|---|---|---|---|---|---|---|
+   | Chance to kill | 100% | 97% | 92% | 83% | 72% | 58% | 42% | 28% | 17% | 8% |
+6. The cards you laid are used up, whatever happened.
 
 From best to worst: **win a showdown, take a deal, back down, lose a showdown.**
 
@@ -34,4 +39,4 @@ Still tied? Compare all your numbered cards, highest first. Any numbered card be
 
 ## The end
 
-The game ends when the middle deck runs out, or when nobody has cards left to lay. Middle cards nobody won go unclaimed. Cards won from losers in a showdown count too. **Most points wins.**
+The game ends when the middle deck runs out, or when nobody has cards left to lay. Middle cards nobody won go unclaimed. Cards you kill in battle count too. **Most points wins.**

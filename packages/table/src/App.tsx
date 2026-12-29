@@ -38,7 +38,8 @@ export function Rules() {
         <li><b>Two middle cards flip.</b></li>
         <li><b>Lay 0 to 4 cards face down,</b> everyone at once. You see how many the others laid, not which.</li>
         <li><b>Deal.</b> Everyone who laid cards gets one chance, in turn, to offer a deal: who takes which middle card. If everyone in accepts, the cards are split and nobody shows.</li>
-        <li><b>Show or back down.</b> No deal? Everyone in chooses at once. Backing down loses your cards. Showing risks them: the best hand takes the middle <b>and scores the losers' numbered cards</b>.</li>
+        <li><b>Show or back down.</b> No deal? Everyone in chooses at once. Backing down loses your cards. Showing risks them: the best hand takes the middle.</li>
+        <li><b>Battle.</b> The winner attacks every numbered card the losers laid. Roll two dice: <b>at or above the card's number kills it</b>, and the winner scores it. A card that survives is just discarded.</li>
       </ol>
       <p>Best to worst: win a showdown, take a deal, back down, lose a showdown.</p>
       <p>If only one player is left in, they take the middle. If nobody is, or the best hands tie, the middle cards stay for the next round. Laid cards are used up whatever happens.</p>
@@ -52,7 +53,7 @@ export function Rules() {
       <p>Still tied? Compare the rest of your cards, highest first. If it's still tied, nobody wins and the middle stays.</p>
       <p>Blanks count for nothing. They bluff: the others only see how many cards you laid.</p>
       <h3>Winning</h3>
-      <p>When the middle deck runs out, the most points wins. Cards you win from losers count too.</p>
+      <p>When the middle deck runs out, the most points wins. Cards you kill in battle count too.</p>
     </div>
   );
 }
@@ -69,6 +70,10 @@ function CardFace({ c, size = 'md', on, onClick, disabled, tag }: { c: Card; siz
     : <><span className="corner">{c.rank}</span><span className="big">{c.rank}</span><span className="pip" /></>;
   if (onClick) return <button className={cls} onClick={onClick} disabled={disabled} aria-pressed={on} aria-label={cardName(c)}>{body}{tag && <i className="tag">{tag}</i>}</button>;
   return <div className={cls} aria-label={cardName(c)}>{body}{tag && <i className="tag">{tag}</i>}</div>;
+}
+function Die({ n }: { n: number }) {
+  const spots: Record<number, [number, number][]> = { 1: [[2, 2]], 2: [[1, 1], [3, 3]], 3: [[1, 1], [2, 2], [3, 3]], 4: [[1, 1], [3, 1], [1, 3], [3, 3]], 5: [[1, 1], [3, 1], [2, 2], [1, 3], [3, 3]], 6: [[1, 1], [3, 1], [1, 2], [3, 2], [1, 3], [3, 3]] };
+  return <svg className="die" viewBox="0 0 4 4" aria-hidden="true"><rect x="0.2" y="0.2" width="3.6" height="3.6" rx="0.7" />{spots[n].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="0.36" />)}</svg>;
 }
 const Back = ({ size = 'sm' }: { size?: 'sm' | 'xs' }) => <div className={`card back ${size}`} aria-hidden="true" />;
 
@@ -262,7 +267,7 @@ function MomentSheet({ m, v, name, onDone }: { m: Moment; v: View; name: (id: st
         <h2>{e.winners.length > 1 ? `Tie between ${e.winners.map(name).join(' and ')}. The middle stays.` : `${name(e.winners[0])} ${e.winners[0] === ME ? 'take' : 'takes'} it.`}</h2>
         {(() => {
           const t = (m.extra ?? []).find((x): x is Extract<Ev, { type: 'take' }> => x.type === 'take');
-          return t ? <p className="big-num sm">+{points(t.cards) + points(t.spoils ?? [])} pts <small>middle {points(t.cards)}{t.spoils?.length ? ` + losers' cards ${points(t.spoils)}` : ''}</small></p> : null;
+          return t ? <p className="big-num sm">+{points(t.cards) + points(t.spoils ?? [])} pts <small>middle {points(t.cards)}{t.spoils?.length ? ` + killed cards ${points(t.spoils)}` : ''}</small></p> : null;
         })()}
         <div className="reveal">{order.map((id) => (
           <div key={id} className={`rev-row${e.winners.includes(id) ? ' win' : ''}`}>
@@ -271,6 +276,22 @@ function MomentSheet({ m, v, name, onDone }: { m: Moment; v: View; name: (id: st
             <span className="hand-name">{e.hands[id].name}</span>
           </div>
         ))}</div>
+        {(() => {
+          const b = (m.extra ?? []).find((x): x is Extract<Ev, { type: 'battle' }> => x.type === 'battle');
+          if (!b) return null;
+          return (
+            <div className="battle">
+              <p className="small-ink"><b>Battle.</b> {name(b.winner)} {b.winner === ME ? 'attack' : 'attacks'} each numbered card the losers laid. Two dice at or above its number kill it.</p>
+              {b.attacks.map((a) => (
+                <div key={a.card.id} className={`atk${a.killed ? ' killed' : ''}`}>
+                  <CardFace c={a.card} size="sm" />
+                  <span className="dice" aria-label={`rolled ${a.dice[0] + a.dice[1]}`}><Die n={a.dice[0]} /><Die n={a.dice[1]} /></span>
+                  <span>{a.dice[0] + a.dice[1]} vs {a.card.rank}: <b>{a.killed ? `killed, +${a.card.rank}` : 'survives'}</b> <span className="small-ink">({name(a.owner)})</span></span>
+                </div>
+              ))}
+            </div>
+          );
+        })()}
       </>
     );
   } else if (e.type === 'deal') {
@@ -338,8 +359,12 @@ function say(e: Ev, name: (id: string) => string): string | null {
       const f = Object.entries(e.choices).filter(([, c]) => c === 'fold').map(([id]) => name(id));
       return f.length ? `${f.join(' and ')} ${f.length === 1 && f[0] !== 'You' ? 'backs' : 'back'} down.` : 'Everyone shows.';
     }
+    case 'battle': {
+      const k = e.attacks.filter((a) => a.killed);
+      return `Battle: ${name(e.winner)} ${you(e.winner, 'kill', 'kills')} ${k.length} of ${e.attacks.length} card${e.attacks.length === 1 ? '' : 's'}${k.length ? ` (${cardsName(k.map((a) => a.card))})` : ''}.`;
+    }
     case 'reveal': return `Showdown: ${Object.entries(e.hands).map(([id, h]) => `${name(id)} ${h.name}`).join('; ')}.`;
-    case 'take': return `${name(e.player)} ${you(e.player, 'take', 'takes')} ${cardsName(e.cards)} (${points(e.cards)} pts)${e.why === 'deal' ? ' in the deal' : ''}${e.spoils?.length ? `, plus the losers' cards (${points(e.spoils)} pts)` : ''}.`;
+    case 'take': return `${name(e.player)} ${you(e.player, 'take', 'takes')} ${cardsName(e.cards)} (${points(e.cards)} pts)${e.why === 'deal' ? ' in the deal' : ''}${e.spoils?.length ? `, plus killed cards (${points(e.spoils)} pts)` : ''}.`;
     case 'carry': return e.why === 'tie' ? 'A tie: the middle stays.' : e.why === 'folds' ? 'Everyone backed down: the middle stays.' : 'Nobody laid cards: the middle stays.';
     case 'over': return 'Game over.';
     default: return null;

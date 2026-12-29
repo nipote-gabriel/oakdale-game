@@ -58,11 +58,16 @@ export type Ev =
   | { type: 'deal'; give: Record<string, string> }
   | { type: 'reveal'; played: Record<string, Card[]>; hands: Record<string, HandValue>; winners: string[]; cards: Card[] }
   | { type: 'stands'; choices: Record<string, 'show' | 'fold'> }
+  | { type: 'battle'; winner: string; attacks: Attack[] }
   | { type: 'take'; player: string; cards: Card[]; spoils?: Card[]; why: 'alone' | 'showdown' | 'deal' | 'folds' }
   | { type: 'carry'; cards: Card[]; why: 'nobody' | 'tie' | 'folds' }
   | { type: 'over'; points: Record<string, number>; winners: string[] };
 
 export class Illegal extends Error {}
+/** One attack by the showdown winner on a card a loser laid: kill it by rolling its number or more on two dice. */
+export interface Attack { owner: string; card: Card; dice: [number, number]; killed: boolean }
+/** The chance two dice roll n or more. */
+export const killChance = (n: number) => { let k = 0; for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) if (a + b >= n) k++; return k / 36; };
 
 // ---- randomness ----
 export function rand(s: { rng: number }): number {
@@ -200,8 +205,16 @@ function showdown(s: State, ev: Ev[]): void {
   const winners = c.filter((p) => compare(hands[p.id], hands[best.id]) === 0);
   const cards = [...s.middle];
   ev.push({ type: 'reveal', played: Object.fromEntries(c.map((p) => [p.id, p.played])), hands, winners: winners.map((w) => w.id), cards });
-  // the winner also scores every numbered card the losers laid
-  const spoils = winners.length === 1 ? c.filter((p) => p !== winners[0]).flatMap((p) => p.played.filter((x) => x.rank !== null)) : [];
+  // the winner attacks every numbered card the losers laid, and scores the ones it kills
+  let spoils: Card[] = [];
+  if (winners.length === 1) {
+    const attacks: Attack[] = c.filter((p) => p !== winners[0]).flatMap((p) => p.played.filter((x) => x.rank !== null).map((card) => {
+      const dice: [number, number] = [1 + Math.floor(rand(s) * 6), 1 + Math.floor(rand(s) * 6)];
+      return { owner: p.id, card, dice, killed: dice[0] + dice[1] >= card.rank! };
+    }));
+    if (attacks.length) ev.push({ type: 'battle', winner: winners[0].id, attacks });
+    spoils = attacks.filter((a) => a.killed).map((a) => a.card);
+  }
   if (winners.length === 1) take(s, ev, winners[0], cards, 'showdown', spoils);
   else ev.push({ type: 'carry', cards, why: 'tie' });
   endRound(s, ev, winners.length === 1);

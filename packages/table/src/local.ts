@@ -3,7 +3,7 @@ import { botAct, makeBot, type Bot } from './bots';
 
 export const ME = 'me';
 const BOT_NAMES = ['Vex', 'Moss', 'Dutch', 'Kit'];
-const SAVE_KEY = 'under-the-table-2'; // one flip of two, show or back down
+const SAVE_KEY = 'under-the-table-3'; // battle at the showdown
 
 export interface Line { id: number; round: number; ev: Ev }
 /** A moment to stop and look at: a showdown, a deal, or a lone taker. */

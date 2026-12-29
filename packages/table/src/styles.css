@@ -134,3 +134,12 @@ button.card.on { transform: translateY(-12px); box-shadow: 0 0 0 3px var(--hot),
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 .big-num.sm { font-size: 32px; } .big-num small { display: block; font: 600 14px var(--body); color: #6b6355; }
+.battle { display: grid; gap: 6px; margin: 10px 0 4px; padding: 10px; border-radius: 10px; background: #ece4d4; }
+.small-ink { font-size: 14px; color: #5e5648; margin: 0; }
+.atk { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+.atk.killed b { color: var(--red); }
+.dice { display: inline-flex; gap: 4px; }
+.die { width: 28px; height: 28px; }
+.die rect { fill: #fff; stroke: #161616; stroke-width: 0.18; }
+.die circle { fill: #161616; }
+.atk:not(.killed) .card { opacity: 0.6; }

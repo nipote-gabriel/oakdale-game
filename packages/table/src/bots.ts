@@ -1,4 +1,6 @@
-import { CONFIG, compare, fullDeck, handValue, points, type Action, type Card, type View } from './engine';
+import { CONFIG, compare, fullDeck, handValue, killChance, points, type Action, type Card, type View } from './engine';
+/** Points the winner can expect to kill from these cards. */
+const atRisk = (cs: Card[]) => cs.reduce((t, c) => t + (c.rank === null ? 0 : c.rank * killChance(c.rank)), 0);
 
 export const tune = { BLANK: 2, CARD: 2.5, RANK: 0.35 };
 const { BLANK: BLANK_COST, CARD: CARD_COST, RANK: RANK_COST } = tune;
@@ -61,7 +63,7 @@ export function botAct(v: View, bot: Bot, r: () => number): Action {
       const p = winChance(v, all, r, 1, 24);
       const cost = c.reduce((t, x) => t + scarce * (x.rank === null ? BLANK_COST : CARD_COST + x.rank * RANK_COST), 0);
       // losing a showdown hands the winner my numbered cards
-      const risk = (1 - p) * points(c) * 0.35;
+      const risk = (1 - p) * atRisk(c) * 0.35;
       const score = p * prize * bot.nerve - cost - risk + r() * 1.5;
       if (score > best.score) best = { cards: c, score };
     }
@@ -91,8 +93,8 @@ export function botAct(v: View, bot: Bot, r: () => number): Action {
     return { type: 'propose', player: me, give };
   }
   if (v.phase === 'STAND') {
-    const spoils = rivals.reduce((t, x) => t + x.laid * 3.5, 0);
-    const show = p * (total + spoils) - (1 - p) * points(v.played) * 1.5;
+    const spoils = rivals.reduce((t, x) => t + x.laid * 2, 0);
+    const show = p * (total + spoils) - (1 - p) * atRisk(v.played) * 1.5;
     if (p > 0.45) return { type: 'stand', player: me, show: true };
     if (p < 0.2 && r() > bot.bluff) return { type: 'stand', player: me, show: false };
     return { type: 'stand', player: me, show: show * bot.nerve > 3 };

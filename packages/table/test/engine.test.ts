@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apply, compare, createGame, handValue, points, toAct, view, type Card, type State } from '../src/engine';
+import { apply, compare, createGame, handValue, killChance, points, toAct, view, type Card, type State } from '../src/engine';
 import { botGame } from '../src/sim';
 
 const c = (rank: number | null, color: Card['color'] = 'red'): Card => ({ id: `${color}-${rank}-${Math.random()}`, rank, color: rank === null ? null : color });
@@ -44,6 +44,22 @@ function rig(s: State) {
   b.hand.unshift({ id: 'b11', rank: 11, color: 'red' }, { id: 'b4', rank: 4, color: 'green' });
 }
 
+describe('battle', () => {
+  it('two dice kill a 2 always, a 7 about 58% of the time, an 11 1 in 12', () => {
+    expect(killChance(2)).toBe(1);
+    expect(killChance(7)).toBeCloseTo(21 / 36);
+    expect(killChance(11)).toBeCloseTo(3 / 36);
+  });
+  it('blanks are never attacked, and a tie means no battle', () => {
+    const s = game(); rig(s);
+    const blank = hand(s, 'b').hand.find((c) => c.rank === null)!;
+    lay(s, { a: ['a7', 'a7b'], b: [blank.id] });
+    noDeal(s);
+    const ev = stand(s, { a: true, b: true });
+    expect(ev.some((e) => e.type === 'battle')).toBe(false);
+  });
+});
+
 describe('a round', () => {
   it('deals 10 numbered and 8 blank cards each, and flips two middle cards at once', () => {
     const s = game();
@@ -85,7 +101,7 @@ describe('a round', () => {
     expect(hand(s, first).won).toEqual([m1]);
     expect(hand(s, other).won).toEqual([m2]);
   });
-  it('no deal: the best hand takes the middle and scores the losers\' numbered cards', () => {
+  it('no deal: the best hand takes the middle, then kills loser cards on two dice at or above their number', () => {
     const s = game(); rig(s);
     lay(s, { a: ['a7', 'a7b'], b: ['b11', 'b4'] });
     noDeal(s);
@@ -93,7 +109,11 @@ describe('a round', () => {
     const mid = points(s.middle);
     const ev = stand(s, { a: true, b: true });
     expect(ev.find((e) => e.type === 'reveal')).toMatchObject({ winners: ['a'] });
-    expect(points(hand(s, 'a').won)).toBe(mid + 11 + 4);
+    const battle = ev.find((e) => e.type === 'battle')!;
+    expect(battle.attacks.map((a) => a.card.id).sort()).toEqual(['b11', 'b4']);
+    for (const a of battle.attacks) expect(a.killed).toBe(a.dice[0] + a.dice[1] >= a.card.rank!);
+    const killed = battle.attacks.filter((a) => a.killed).map((a) => a.card);
+    expect(points(hand(s, 'a').won)).toBe(mid + points(killed));
     expect(hand(s, 'b').won).toHaveLength(0);
   });
   it('backing down: you lose your cards, but nobody scores them', () => {
@@ -123,8 +143,10 @@ describe('a round', () => {
         const first = toAct(s)[0], other = first === 'a' ? 'b' : 'a';
         apply(s, { type: 'propose', player: first, give: { [m1.id]: 'a', [m2.id]: 'b' } }); apply(s, { type: 'answer', player: other, accept: true }); return lead(s); },
       backDown: () => { const s = game(); rig(s); lay(s, { a: ['a7', 'a7b'], b: ['b11', 'b4'] }); noDeal(s); stand(s, { a: false, b: true }); return lead(s); },
+      // a lays 2s, which two dice always kill
       lose: () => { const s = game(); rig(s); hand(s, 'b').hand.unshift({ id: 'b9', rank: 9, color: 'red' }, { id: 'b9b', rank: 9, color: 'blue' });
-        lay(s, { a: ['a7', 'a7b'], b: ['b9', 'b9b'] }); noDeal(s); stand(s, { a: true, b: true }); return lead(s); },
+        hand(s, 'a').hand.unshift({ id: 'a2', rank: 2, color: 'red' }, { id: 'a2b', rank: 2, color: 'blue' });
+        lay(s, { a: ['a2', 'a2b'], b: ['b9', 'b9b'] }); noDeal(s); stand(s, { a: true, b: true }); return lead(s); },
     };
     const r = Object.fromEntries(Object.entries(ways).map(([k, f]) => [k, f()]));
     expect(r.win).toBeGreaterThan(r.deal);
