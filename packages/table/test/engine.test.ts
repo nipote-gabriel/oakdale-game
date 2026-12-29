@@ -7,23 +7,26 @@ const v = (...cs: Card[]) => handValue(cs);
 const beats = (a: Card[], b: Card[]) => compare(handValue(a), handValue(b)) > 0;
 
 describe('hands', () => {
-  it('sets beat color, color beats a run, a run beats high card', () => {
-    expect(beats([c(2, 'red'), c(2, 'blue')], [c(10, 'red'), c(11, 'red')])).toBe(true);
-    expect(beats([c(3, 'red'), c(9, 'red')], [c(10, 'blue'), c(11, 'green')])).toBe(true);
-    expect(beats([c(4, 'blue'), c(5, 'green')], [c(11, 'yellow')])).toBe(true);
+  it('3 of a kind > 3 in a row > 3 of a color > pair > high card', () => {
+    const trips = [c(4, 'red'), c(4, 'blue'), c(4, 'green')];
+    const run = [c(5, 'red'), c(6, 'blue'), c(7, 'green')];
+    const color = [c(2, 'red'), c(9, 'red'), c(11, 'red')];
+    const pair = [c(11, 'red'), c(11, 'blue'), c(3, 'green')];
+    const high = [c(11, 'red'), c(9, 'blue'), c(2, 'green')];
+    const order = [trips, run, color, pair, high];
+    for (let i = 0; i < order.length - 1; i++) expect(beats(order[i], order[i + 1])).toBe(true);
+    expect(order.map((h) => v(...h).name)).toEqual(['Three of 4s', '3 in a row to 7', '3 red', 'Pair of 11s', 'High 11']);
   });
-  it('bigger sets beat smaller ones, then the higher rank', () => {
-    expect(beats([c(3), c(3, 'blue'), c(3, 'green')], [c(11), c(11, 'blue')])).toBe(true);
-    expect(beats([c(9), c(9, 'blue')], [c(8), c(8, 'blue')])).toBe(true);
-    expect(v(c(5), c(5, 'blue'), c(5, 'green'), c(5, 'yellow')).name).toBe('Quads of 5s');
+  it('2 in a row and 2 of a color are only high card now', () => {
+    expect(v(c(4, 'red'), c(5, 'red')).cat).toBe(0);
   });
-  it('more of one color beats fewer, a longer run beats a shorter one', () => {
-    expect(beats([c(2), c(4), c(6)], [c(10), c(11)])).toBe(true);
-    expect(beats([c(2, 'red'), c(3, 'blue'), c(4, 'green')], [c(10, 'red'), c(11, 'blue')])).toBe(true);
+  it('within a kind: more cards, then the higher top, then the other cards', () => {
+    expect(beats([c(3), c(3, 'blue'), c(3, 'green'), c(3, 'yellow')], [c(11), c(11, 'blue'), c(11, 'green')])).toBe(true);
+    expect(beats([c(2), c(3, 'blue'), c(4, 'green'), c(5)], [c(9), c(10, 'blue'), c(11, 'green')])).toBe(true);
+    expect(beats([c(9), c(9, 'blue'), c(5)], [c(9, 'green'), c(9, 'yellow'), c(4)])).toBe(true);
   });
-  it('blanks count for nothing, and anything numbered beats all blanks', () => {
+  it('blanks count for nothing', () => {
     expect(v(c(null), c(null)).cat).toBe(-1);
-    expect(beats([c(2)], [c(null), c(null), c(null)])).toBe(true);
     expect(compare(v(c(7), c(null)), v(c(7, 'blue')))).toBe(0);
   });
 });
@@ -38,7 +41,9 @@ const lay = (s: State, plays: Record<string, string[]>) => { for (const [id, car
 /** Both lay, nobody deals, then each shows (true) or backs down (false). */
 function noDeal(s: State) { while (s.phase === 'PROPOSE') apply(s, { type: 'pass', player: toAct(s)[0] }); }
 function stand(s: State, show: Record<string, boolean>) { let ev: ReturnType<typeof apply> = []; for (const [id, sh] of Object.entries(show)) ev = apply(s, { type: 'stand', player: id, show: sh }); return ev; }
+/** A known board (green 10, yellow 5) and known cards for a and b. */
 function rig(s: State) {
+  s.middle = [{ id: 'm.green-10', rank: 10, color: 'green' }, { id: 'm.yellow-5', rank: 5, color: 'yellow' }];
   const [a, b] = [hand(s, 'a'), hand(s, 'b')];
   a.hand.unshift({ id: 'a7', rank: 7, color: 'red' }, { id: 'a7b', rank: 7, color: 'blue' });
   b.hand.unshift({ id: 'b11', rank: 11, color: 'red' }, { id: 'b4', rank: 4, color: 'green' });
@@ -57,6 +62,48 @@ describe('battle', () => {
     noDeal(s);
     const ev = stand(s, { a: true, b: true });
     expect(ev.some((e) => e.type === 'battle')).toBe(false);
+  });
+});
+
+describe('entry and the pot', () => {
+  it('everyone starts with 25; laying cards costs 5 into the pot; laying none is free', () => {
+    const s = game();
+    expect(s.players.every((p) => p.score === 25)).toBe(true);
+    lay(s, { a: [hand(s, 'a').hand[0].id, hand(s, 'a').hand[1].id], b: [] });
+    expect(hand(s, 'b').score).toBe(25);
+    // a was alone, so a pays 5 and takes the middle and the pot back
+    expect(hand(s, 'a').score).toBe(25 - 5 + 5 + points(hand(s, 'a').won));
+  });
+  it('you need 5 points to lay cards', () => {
+    const s = game();
+    hand(s, 'a').score = 4;
+    expect(() => apply(s, { type: 'play', player: 'a', cards: [hand(s, 'a').hand[0].id] })).toThrow();
+  });
+  it('the board counts in everyone\'s hand', () => {
+    const s = game(); rig(s);
+    hand(s, 'b').hand.unshift({ id: 'b10', rank: 10, color: 'red' }, { id: 'b10b', rank: 10, color: 'blue' });
+    lay(s, { a: ['a7', 'a7b'], b: ['b10', 'b10b'] }); // b makes three 10s with the board's green 10
+    noDeal(s);
+    const ev = stand(s, { a: true, b: true });
+    expect(ev.find((e) => e.type === 'reveal')).toMatchObject({ winners: ['b'] });
+    expect((ev.find((e) => e.type === 'reveal') as { hands: Record<string, { name: string }> }).hands.b.name).toBe('Three of 10s');
+  });
+  it('a deal splits the pot evenly; a tie keeps the pot in the middle', () => {
+    const s = game(); rig(s);
+    lay(s, { a: ['a7'], b: ['b11'] });
+    const [m1, m2] = s.middle;
+    const first = toAct(s)[0], other = first === 'a' ? 'b' : 'a';
+    const before = { a: hand(s, 'a').score, b: hand(s, 'b').score };
+    apply(s, { type: 'propose', player: first, give: { [m1.id]: 'a', [m2.id]: 'b' } });
+    apply(s, { type: 'answer', player: other, accept: true });
+    expect(hand(s, 'a').score - before.a).toBe(m1.rank! + 5);
+    expect(hand(s, 'b').score - before.b).toBe(m2.rank! + 5);
+  });
+  it('a game ends when fewer than 2 players can afford to lay cards', () => {
+    const s = game();
+    hand(s, 'b').score = 0;
+    none(s);
+    expect(s.phase).toBe('OVER');
   });
 });
 
@@ -101,29 +148,30 @@ describe('a round', () => {
     expect(hand(s, first).won).toEqual([m1]);
     expect(hand(s, other).won).toEqual([m2]);
   });
-  it('no deal: the best hand takes the middle, then kills loser cards on two dice at or above their number', () => {
+  it('no deal: the best hand takes the middle and the pot, then kills loser cards on two dice at or above their number', () => {
     const s = game(); rig(s);
     lay(s, { a: ['a7', 'a7b'], b: ['b11', 'b4'] });
     noDeal(s);
     expect(s.phase).toBe('STAND');
-    const mid = points(s.middle);
+    const mid = points(s.middle), before = hand(s, 'a').score;
+    expect(s.pot).toBe(10);
     const ev = stand(s, { a: true, b: true });
     expect(ev.find((e) => e.type === 'reveal')).toMatchObject({ winners: ['a'] });
     const battle = ev.find((e) => e.type === 'battle')!;
     expect(battle.attacks.map((a) => a.card.id).sort()).toEqual(['b11', 'b4']);
     for (const a of battle.attacks) expect(a.killed).toBe(a.dice[0] + a.dice[1] >= a.card.rank!);
     const killed = battle.attacks.filter((a) => a.killed).map((a) => a.card);
-    expect(points(hand(s, 'a').won)).toBe(mid + points(killed));
+    expect(hand(s, 'a').score).toBe(before + mid + 10 + points(killed));
     expect(hand(s, 'b').won).toHaveLength(0);
   });
   it('backing down: you lose your cards, but nobody scores them', () => {
     const s = game(); rig(s);
     lay(s, { a: ['a7', 'a7b'], b: ['b11', 'b4'] });
     noDeal(s);
-    const mid = points(s.middle);
+    const mid = points(s.middle), before = hand(s, 'a').score;
     const ev = stand(s, { a: true, b: false });
     expect(ev.some((e) => e.type === 'reveal')).toBe(false);
-    expect(points(hand(s, 'a').won)).toBe(mid);
+    expect(hand(s, 'a').score).toBe(before + mid + 10);
     expect(hand(s, 'b').hand.some((c) => c.id === 'b11')).toBe(false);
   });
   it('if everyone backs down, the middle stays', () => {
@@ -135,7 +183,7 @@ describe('a round', () => {
   });
   it('the cascade: win a showdown > take a deal > back down > lose a showdown', () => {
     // the same round played four ways, scored as a's lead over b
-    const lead = (s: State) => points(hand(s, 'a').won) - points(hand(s, 'b').won);
+    const lead = (s: State) => hand(s, 'a').score - hand(s, 'b').score;
     const ways = {
       win: () => { const s = game(); rig(s); lay(s, { a: ['a7', 'a7b'], b: ['b11', 'b4'] }); noDeal(s); stand(s, { a: true, b: true }); return lead(s); },
       deal: () => { const s = game(); rig(s); lay(s, { a: ['a7', 'a7b'], b: ['b11', 'b4'] });

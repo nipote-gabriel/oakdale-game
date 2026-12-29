@@ -16,7 +16,7 @@ function guess(k: number, r: () => number): Card[] {
 /** Chance my face-down cards beat everyone else's. `extra` guesses how many more cards each will lay. */
 export function winChance(v: View, mine: Card[], r: () => number, extra = 0, samples = 40): number {
   if (!mine.length) return 0;
-  const me = handValue(mine);
+  const me = handValue([...mine, ...v.middle]);
   const others = v.players.filter((p) => p.id !== v.me && !p.backedDown && (p.laid > 0 || (extra > 0 && p.handSize > 0)));
   let wins = 0;
   for (let n = 0; n < samples; n++) {
@@ -24,7 +24,7 @@ export function winChance(v: View, mine: Card[], r: () => number, extra = 0, sam
     for (const o of others) {
       const k = Math.min(o.laid + (extra ? Math.round(r() * extra * 2) : 0), o.laid + o.handSize);
       if (!k) continue;
-      const d = compare(me, handValue(guess(k, r)));
+      const d = compare(me, handValue([...guess(k, r), ...v.middle]));
       if (d < 0) { ok = 0; break; }
       if (d === 0) ok *= 0.5;
     }
@@ -52,7 +52,8 @@ function choices(hand: Card[], most: number): Card[][] {
 export function botAct(v: View, bot: Bot, r: () => number): Action {
   const me = v.me;
   if (v.phase === 'PLAY') {
-    const prize = points(v.middle) + (v.step < CONFIG.steps ? 6.5 * CONFIG.flips : 0);
+    if (v.players.find((x) => x.id === me)!.points < CONFIG.entry) return { type: 'play', player: me, cards: [] };
+    const prize = points(v.middle) + v.pot + CONFIG.entry * 1.5;
     const roundsLeft = Math.max(1, v.rounds - v.round + 1);
     // a card is worth more to keep when there are many rounds ahead and few cards left
     const scarce = roundsLeft / Math.max(1, v.hand.length);
@@ -61,7 +62,7 @@ export function botAct(v: View, bot: Bot, r: () => number): Action {
       if (!c.length) continue;
       const all = [...v.played, ...c];
       const p = winChance(v, all, r, 1, 24);
-      const cost = c.reduce((t, x) => t + scarce * (x.rank === null ? BLANK_COST : CARD_COST + x.rank * RANK_COST), 0);
+      const cost = CONFIG.entry + c.reduce((t, x) => t + scarce * (x.rank === null ? BLANK_COST : CARD_COST + x.rank * RANK_COST), 0);
       // losing a showdown hands the winner my numbered cards
       const risk = (1 - p) * atRisk(c) * 0.35;
       const score = p * prize * bot.nerve - cost - risk + r() * 1.5;
@@ -74,7 +75,9 @@ export function botAct(v: View, bot: Bot, r: () => number): Action {
     return { type: 'play', player: me, cards: best.cards.map((c) => c.id) };
   }
   const p = winChance(v, v.played, r, 0, 120);
-  const total = points(v.middle);
+  const total = points(v.middle) + v.pot;
+  const ins = v.players.filter((x) => x.laid > 0 && !x.backedDown).length;
+  const potShare = Math.floor(v.pot / Math.max(1, ins));
   const rivals = v.players.filter((x) => x.id !== me && x.laid > 0 && !x.backedDown).sort((a, b) => b.laid - a.laid);
   if (v.phase === 'PROPOSE') {
     if (p > 0.7 * bot.nerve + 0.15 || v.middle.length < 2 && rivals.length > 1) return { type: 'pass', player: me };
@@ -83,7 +86,7 @@ export function botAct(v: View, bot: Bot, r: () => number): Action {
     let mine: Card[] = [], bestGap = Infinity;
     for (let mask = 1; mask < (1 << cards.length) - 1; mask++) {
       const sub = cards.filter((_, i) => mask & (1 << i));
-      const gap = Math.abs(points(sub) - p * total * 1.1);
+      const gap = Math.abs(points(sub) + potShare - p * total * 1.1);
       if (gap < bestGap) { bestGap = gap; mine = sub; }
     }
     if (!mine.length) return { type: 'pass', player: me };
@@ -100,7 +103,7 @@ export function botAct(v: View, bot: Bot, r: () => number): Action {
     return { type: 'stand', player: me, show: show * bot.nerve > 3 };
   }
   if (v.phase === 'RESPOND') {
-    const share = points(v.middle.filter((c) => v.offer!.give[c.id] === me));
+    const share = points(v.middle.filter((c) => v.offer!.give[c.id] === me)) + potShare;
     return { type: 'answer', player: me, accept: share + 0.5 >= p * total * bot.nerve };
   }
   throw new Error('nothing to do');

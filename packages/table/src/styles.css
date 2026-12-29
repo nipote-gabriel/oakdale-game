@@ -143,3 +143,4 @@ button.card.on { transform: translateY(-12px); box-shadow: 0 0 0 3px var(--hot),
 .die rect { fill: #fff; stroke: #161616; stroke-width: 0.18; }
 .die circle { fill: #161616; }
 .atk:not(.killed) .card { opacity: 0.6; }
+.board { margin: 4px 0 8px; }

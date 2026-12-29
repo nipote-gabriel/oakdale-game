@@ -18,7 +18,7 @@ function Start({ onStart }: { onStart: (bots: number) => void }) {
       <section className="start-card">
         <p className="kicker">A bluffing card game</p>
         <h1>Under the Table</h1>
-        <p>Two cards flip in the middle. Lay up to four of yours face down to win them. Bluff with blanks, cut a deal, or back down.</p>
+        <p>Two cards flip in the middle. Pay 5 points to lay up to four of yours face down and win them. Bluff with blanks, cut a deal, or back down.</p>
         <p className="label">Bots to play against</p>
         <div className="seg">{[1, 2, 3, 4].map((k) => <button key={k} className={k === n ? 'on' : ''} onClick={() => setN(k)}>{k}</button>)}</div>
         <button className="btn hot big" onClick={() => onStart(n)}>Deal me in</button>
@@ -32,28 +32,30 @@ export function Rules() {
   return (
     <div className="rules">
       <h2>How to play</h2>
-      <p>You hold <b>18 cards</b>: 10 numbered cards (2 to 11, in green, blue, red and yellow) and 8 blanks. The middle deck has 40 cards. Each card in the middle is worth its number in points.</p>
+      <p>You hold <b>18 cards</b>: 10 numbered cards (2 to 11, in green, blue, red and yellow) and 8 blanks. The middle deck has 40 cards. Each card in the middle is worth its number in points. You start with <b>25 points</b>.</p>
       <h3>A round</h3>
       <ol>
         <li><b>Two middle cards flip.</b></li>
-        <li><b>Lay 0 to 4 cards face down,</b> everyone at once. You see how many the others laid, not which.</li>
-        <li><b>Deal.</b> Everyone who laid cards gets one chance, in turn, to offer a deal: who takes which middle card. If everyone in accepts, the cards are split and nobody shows.</li>
-        <li><b>Show or back down.</b> No deal? Everyone in chooses at once. Backing down loses your cards. Showing risks them: the best hand takes the middle.</li>
+        <li><b>Lay 0 to 4 cards face down,</b> everyone at once. Laying cards <b>costs 5 points</b>, which go into the pot. Laying none is free. You see how many the others laid, not which.</li>
+        <li><b>Deal.</b> Everyone who laid cards gets one chance, in turn, to offer a deal: who takes which middle card. If everyone in accepts, the cards are split, the pot is shared evenly, and nobody shows.</li>
+        <li><b>Show or back down.</b> No deal? Everyone in chooses at once. Backing down loses your cards. Showing risks them: the best hand takes the middle and the pot.</li>
         <li><b>Battle.</b> The winner attacks every numbered card the losers laid. Roll two dice: <b>at or above the card's number kills it</b>, and the winner scores it. A card that survives is just discarded.</li>
       </ol>
       <p>Best to worst: win a showdown, take a deal, back down, lose a showdown.</p>
-      <p>If only one player is left in, they take the middle. If nobody is, or the best hands tie, the middle cards stay for the next round. Laid cards are used up whatever happens.</p>
+      <p>If only one player is left in, they take the middle and the pot. If nobody is, or the best hands tie, the middle and the pot stay for the next round. Laid cards are used up whatever happens.</p>
       <h3>Best hand</h3>
+      <p>Your hand is the cards you laid <b>plus the middle cards</b>, which everyone shares.</p>
       <ol>
-        <li><b>Pair, trips, quads</b>: cards of the same number. More beats fewer, then the higher number.</li>
-        <li><b>Color match</b>: cards of the same color. More beats fewer, then the highest card.</li>
-        <li><b>In a row</b>: numbers in a row. Longer beats shorter, then the highest card.</li>
-        <li><b>Highest card.</b></li>
+        <li><b>3 of a kind</b>: three cards of the same number (four beats three).</li>
+        <li><b>3 in a row</b>: three numbers in a row (a longer run beats a shorter one).</li>
+        <li><b>3 of a color</b>: three cards of the same color (more beats fewer).</li>
+        <li><b>Pair</b>: two of the same number.</li>
+        <li><b>High card.</b></li>
       </ol>
-      <p>Still tied? Compare the rest of your cards, highest first. If it's still tied, nobody wins and the middle stays.</p>
+      <p>Same kind of hand? The higher number wins, then compare the rest of your cards, highest first. Still tied: nobody wins and the middle stays.</p>
       <p>Blanks count for nothing. They bluff: the others only see how many cards you laid.</p>
       <h3>Winning</h3>
-      <p>When the middle deck runs out, the most points wins. Cards you kill in battle count too.</p>
+      <p>When the middle deck runs out, the most points wins. If you have fewer than 5 points, you can't lay cards. The game also ends when fewer than two players can.</p>
     </div>
   );
 }
@@ -151,14 +153,14 @@ function Middle({ v }: { v: View }) {
         {carried.map((c) => <CardFace key={c.id} c={c} size="md" tag="carried" />)}
         {slots.map((c, i) => c ? <CardFace key={c.id} c={c} size="lg" /> : <div key={i} className="card lg slot"><span>Card {i + 1}</span></div>)}
       </div>
-      <p className="mid-sum">In the middle: <b>{points(v.middle)} points</b> · {v.deckLeft} cards left in the deck</p>
+      <p className="mid-sum">Up for grabs: <b>{points(v.middle) + v.pot} points</b> ({points(v.middle)} in cards{v.pot ? ` + ${v.pot} pot` : ''}) · {v.deckLeft} cards left in the deck</p>
     </section>
   );
 }
 
 function Mine({ v }: { v: View }) {
   if (!v.played.length) return null;
-  const h = handValue(v.played);
+  const h = handValue([...v.played, ...v.middle]);
   return (
     <section className="mine">
       <span className="small">Your face-down cards</span>
@@ -188,13 +190,14 @@ function Actions({ v, game, name }: { v: View; game: LocalGame; name: (id: strin
     if (!v.myTurn) bar = wait(waiting.length ? `Waiting for ${waiting.join(', ')}…` : 'Flipping…');
     else {
       const chosen = v.hand.filter((c) => sel.includes(c.id));
-      const preview = chosen.length ? handValue([...v.played, ...chosen]).name : v.played.length ? handValue(v.played).name : '';
+      const preview = chosen.length ? handValue([...chosen, ...v.middle]).name : '';
+      const broke = v.players.find((p) => p.id === ME)!.points < CONFIG.entry;
       bar = (
         <div className="actions">
-          <p className="note">Lay up to {CONFIG.perStep} cards face down, or none.{preview && <> With these: <b>{preview}</b>.</>}</p>
+          <p className="note">{broke ? <>You need {CONFIG.entry} points to lay cards. Sit this one out.</> : <>Lay up to {CONFIG.perStep} cards face down for {CONFIG.entry} points, or none for free.{preview && <> With the middle: <b>{preview}</b>.</>}</>}</p>
           <div className="btn-row">
             <button className="btn ghost" onClick={() => game.act({ type: 'play', cards: [] })}>Lay nothing</button>
-            <button className="btn hot" disabled={!sel.length} onClick={() => game.act({ type: 'play', cards: sel })}>{sel.length ? `Lay ${sel.length} face down` : 'Tap cards to lay'}</button>
+            <button className="btn hot" disabled={!sel.length} onClick={() => game.act({ type: 'play', cards: sel })}>{sel.length ? `Pay ${CONFIG.entry}, lay ${sel.length}` : 'Tap cards to lay'}</button>
           </div>
         </div>
       );
@@ -263,11 +266,12 @@ function MomentSheet({ m, v, name, onDone }: { m: Moment; v: View; name: (id: st
     const order = Object.keys(e.played).sort((a, b) => (e.winners.includes(b) ? 1 : 0) - (e.winners.includes(a) ? 1 : 0));
     body = (
       <>
-        <p className="kicker">Showdown · {points(e.cards)} points in the middle</p>
+        <p className="kicker">Showdown · middle cards count for everyone</p>
+        <div className="row board">{e.cards.map((c) => <CardFace key={c.id} c={c} size="sm" />)}</div>
         <h2>{e.winners.length > 1 ? `Tie between ${e.winners.map(name).join(' and ')}. The middle stays.` : `${name(e.winners[0])} ${e.winners[0] === ME ? 'take' : 'takes'} it.`}</h2>
         {(() => {
           const t = (m.extra ?? []).find((x): x is Extract<Ev, { type: 'take' }> => x.type === 'take');
-          return t ? <p className="big-num sm">+{points(t.cards) + points(t.spoils ?? [])} pts <small>middle {points(t.cards)}{t.spoils?.length ? ` + killed cards ${points(t.spoils)}` : ''}</small></p> : null;
+          return t ? <p className="big-num sm">+{points(t.cards) + points(t.spoils ?? []) + t.pot} pts <small>cards {points(t.cards)}{t.pot ? ` + pot ${t.pot}` : ''}{t.spoils?.length ? ` + killed ${points(t.spoils)}` : ''}</small></p> : null;
         })()}
         <div className="reveal">{order.map((id) => (
           <div key={id} className={`rev-row${e.winners.includes(id) ? ' win' : ''}`}>
@@ -295,19 +299,17 @@ function MomentSheet({ m, v, name, onDone }: { m: Moment; v: View; name: (id: st
       </>
     );
   } else if (e.type === 'deal') {
-    const by: Record<string, Card[]> = {};
     const all = (m.extra ?? []).filter((x): x is Extract<Ev, { type: 'take' }> => x.type === 'take');
-    for (const t of all) by[t.player] = t.cards;
     body = (
       <>
         <p className="kicker">Deal accepted</p>
         <h2>The middle is split. Nobody shows.</h2>
-        <div className="reveal">{Object.entries(by).map(([id, cs]) => <div key={id} className="rev-row"><b>{name(id)}</b><div className="row">{cs.map((c) => <CardFace key={c.id} c={c} size="sm" />)}</div><span className="hand-name">+{points(cs)} pts</span></div>)}</div>
+        <div className="reveal">{all.map((t) => <div key={t.player} className="rev-row"><b>{name(t.player)}</b><div className="row">{t.cards.map((c) => <CardFace key={c.id} c={c} size="sm" />)}</div><span className="hand-name">+{points(t.cards) + t.pot} pts{t.pot ? ` (pot ${t.pot})` : ''}</span></div>)}</div>
       </>
     );
   } else if (e.type === 'take') {
     const folds = e.why === 'folds';
-    body = <><p className="kicker">{folds ? 'Backed down' : 'Uncontested'}</p><h2>{folds ? (e.player === ME ? 'Everyone else backed down. You take it.' : `${name(e.player)} takes it: everyone else backed down.`) : e.player === ME ? 'Only you laid cards. You take it.' : `Only ${name(e.player)} laid cards and takes it.`}</h2><p className="big-num">+{points(e.cards)} pts</p></>;
+    body = <><p className="kicker">{folds ? 'Backed down' : 'Uncontested'}</p><h2>{folds ? (e.player === ME ? 'Everyone else backed down. You take it.' : `${name(e.player)} takes it: everyone else backed down.`) : e.player === ME ? 'Only you laid cards. You take it.' : `Only ${name(e.player)} laid cards and takes it.`}</h2><p className="big-num">+{points(e.cards) + e.pot} pts</p></>;
   } else if (e.type === 'carry') {
     body = <><p className="kicker">{e.why === 'folds' ? 'Everyone backed down' : 'Nobody laid cards'}</p><h2>The middle stays for the next round.</h2><p>{points(e.cards)} points will be up for grabs, plus the next two cards.</p></>;
   }
@@ -350,7 +352,7 @@ function say(e: Ev, name: (id: string) => string): string | null {
     case 'flip': return `Round ${e.round}: ${cardName(e.card)} flips in the middle.`;
     case 'laid': {
       const xs = Object.entries(e.counts).filter(([, n]) => n > 0);
-      return xs.length ? `Face down so far: ${xs.map(([id, n]) => `${name(id)} ${n}`).join(', ')}.` : 'Nobody has laid cards yet.';
+      return xs.length ? `Face down: ${xs.map(([id, n]) => `${name(id)} ${n}`).join(', ')}. Pot ${e.pot}.` : 'Nobody laid cards.';
     }
     case 'offer': return `${name(e.offer.by)} ${you(e.offer.by, 'offer', 'offers')} a deal.`;
     case 'answers': return e.accepted ? 'The deal is accepted.' : `The deal is turned down by ${list(Object.entries(e.answers).filter(([, a]) => !a).map(([id]) => (id === ME ? 'you' : name(id))))}.`;
@@ -364,7 +366,7 @@ function say(e: Ev, name: (id: string) => string): string | null {
       return `Battle: ${name(e.winner)} ${you(e.winner, 'kill', 'kills')} ${k.length} of ${e.attacks.length} card${e.attacks.length === 1 ? '' : 's'}${k.length ? ` (${cardsName(k.map((a) => a.card))})` : ''}.`;
     }
     case 'reveal': return `Showdown: ${Object.entries(e.hands).map(([id, h]) => `${name(id)} ${h.name}`).join('; ')}.`;
-    case 'take': return `${name(e.player)} ${you(e.player, 'take', 'takes')} ${cardsName(e.cards)} (${points(e.cards)} pts)${e.why === 'deal' ? ' in the deal' : ''}${e.spoils?.length ? `, plus killed cards (${points(e.spoils)} pts)` : ''}.`;
+    case 'take': return `${name(e.player)} ${you(e.player, 'take', 'takes')} ${cardsName(e.cards)} (${points(e.cards)} pts)${e.pot ? ` and ${e.pot} from the pot` : ''}${e.why === 'deal' ? ' in the deal' : ''}${e.spoils?.length ? `, plus killed cards (${points(e.spoils)} pts)` : ''}.`;
     case 'carry': return e.why === 'tie' ? 'A tie: the middle stays.' : e.why === 'folds' ? 'Everyone backed down: the middle stays.' : 'Nobody laid cards: the middle stays.';
     case 'over': return 'Game over.';
     default: return null;

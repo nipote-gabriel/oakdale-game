@@ -12,6 +12,8 @@ export const CONFIG = {
   perStep: 4,                // most cards a player may lay in one step
   steps: 1,                  // times each round that players lay cards
   flips: 2,                  // middle cards flipped before each step
+  startScore: 25,            // points each player starts with
+  entry: 5,                  // points it costs to lay cards in a round (into the pot)
 };
 
 export type Phase = 'PLAY' | 'PROPOSE' | 'RESPOND' | 'STAND' | 'OVER';
@@ -24,7 +26,8 @@ export interface Player {
   shown: number;           // how many face-down cards the others have seen laid so far
   backedDown: boolean;     // folded this round: cards lost, out of the showdown
   stand: 'show' | 'fold' | null; // choice before the showdown
-  won: Card[];             // middle cards taken
+  won: Card[];             // cards taken (middle cards and kills)
+  score: number;           // starts at 25; entry fees out, cards won and pots in
 }
 export interface Offer { by: string; give: Record<string, string> } // middle card id -> player id
 
@@ -33,6 +36,7 @@ export interface State {
   players: Player[];
   deck: Card[];            // the middle deck, face down
   middle: Card[];          // face up this round (plus any carried over)
+  pot: number;             // entry fees, which go with the middle
   round: number; step: number;
   phase: Phase;
   lead: number;            // seat that proposes first this round
@@ -51,7 +55,7 @@ export type Action =
 
 export type Ev =
   | { type: 'flip'; card: Card; round: number; step: number }
-  | { type: 'laid'; counts: Record<string, number>; step: number }
+  | { type: 'laid'; counts: Record<string, number>; step: number; fees: Record<string, number>; pot: number }
   | { type: 'offer'; offer: Offer }
   | { type: 'answers'; answers: Record<string, boolean>; accepted: boolean }
   | { type: 'passed'; player: string }
@@ -59,7 +63,7 @@ export type Ev =
   | { type: 'reveal'; played: Record<string, Card[]>; hands: Record<string, HandValue>; winners: string[]; cards: Card[] }
   | { type: 'stands'; choices: Record<string, 'show' | 'fold'> }
   | { type: 'battle'; winner: string; attacks: Attack[] }
-  | { type: 'take'; player: string; cards: Card[]; spoils?: Card[]; why: 'alone' | 'showdown' | 'deal' | 'folds' }
+  | { type: 'take'; player: string; cards: Card[]; spoils?: Card[]; pot: number; why: 'alone' | 'showdown' | 'deal' | 'folds' }
   | { type: 'carry'; cards: Card[]; why: 'nobody' | 'tie' | 'folds' }
   | { type: 'over'; points: Record<string, number>; winners: string[] };
 
@@ -87,37 +91,38 @@ export function fullDeck(prefix: string): Card[] {
 }
 
 // ---- hands ----
-/** Higher is better, compared item by item. Category: 3 set, 2 color, 1 run, 0 high card, -1 nothing. */
+/** Higher is better, compared item by item. Category: 4 three of a kind, 3 three in a row, 2 three of a color, 1 pair, 0 high card, -1 nothing. */
 export type HandValue = { cat: number; size: number; top: number; kick: number[]; name: string };
-export const CATEGORY = ['High card', 'In a row', 'Color match', 'Set'];
-const NUM: Record<number, string> = { 2: 'Pair', 3: 'Trips', 4: 'Quads', 5: 'Five of a kind', 6: 'Six of a kind' };
+export const CATEGORY = ['High card', 'Pair', '3 of a color', '3 in a row', '3 of a kind'];
+const NUM: Record<number, string> = { 3: 'Three', 4: 'Four', 5: 'Five', 6: 'Six', 7: 'Seven', 8: 'Eight' };
 
 export function handValue(cards: Card[]): HandValue {
   const n = cards.filter((c) => c.rank !== null) as { id: string; rank: number; color: Color }[];
   const kick = n.map((c) => c.rank).sort((a, b) => b - a);
-  if (!n.length) return { cat: -1, size: 0, top: 0, kick: [], name: cards.length ? 'Nothing (all blanks)' : 'Nothing' };
-  // sets: the biggest group of one rank, then the higher rank
+  if (!n.length) return { cat: -1, size: 0, top: 0, kick: [], name: 'Nothing' };
   const byRank = new Map<number, number>();
   for (const c of n) byRank.set(c.rank, (byRank.get(c.rank) ?? 0) + 1);
   let set = { size: 1, top: 0 };
   for (const [r, k] of byRank) if (k > set.size || (k === set.size && r > set.top)) set = { size: k, top: r };
-  if (set.size >= 2) return { cat: 3, size: set.size, top: set.top, kick, name: `${NUM[set.size]} of ${set.top}s` };
-  // color: the biggest group of one color, then its highest card
-  let col = { size: 1, top: 0, color: '' };
-  for (const color of COLORS) {
-    const g = n.filter((c) => c.color === color);
-    const top = Math.max(0, ...g.map((c) => c.rank));
-    if (g.length > col.size || (g.length === col.size && g.length > 1 && top > col.top)) col = { size: g.length, top, color };
-  }
-  if (col.size >= 2) return { cat: 2, size: col.size, top: col.top, kick, name: `${col.size} ${col.color}` };
-  // in a row: the longest run of ranks, then its top
+  // 3 of a kind (or more)
+  if (set.size >= 3) return { cat: 4, size: set.size, top: set.top, kick, name: `${NUM[set.size]} of ${set.top}s` };
+  // 3 in a row (or more): the longest run, then its top
   const ranks = [...byRank.keys()].sort((a, b) => a - b);
   let run = { size: 1, top: ranks[0] }, cur = 1;
   for (let i = 1; i < ranks.length; i++) {
     cur = ranks[i] === ranks[i - 1] + 1 ? cur + 1 : 1;
-    if (cur > run.size || (cur === run.size && cur > 1)) run = { size: cur, top: ranks[i] };
+    if (cur >= run.size) run = { size: cur, top: ranks[i] };
   }
-  if (run.size >= 2) return { cat: 1, size: run.size, top: run.top, kick, name: `${run.size} in a row to ${run.top}` };
+  if (run.size >= 3) return { cat: 3, size: run.size, top: run.top, kick, name: `${run.size} in a row to ${run.top}` };
+  // 3 of a color (or more): the biggest group, then its highest card
+  let col = { size: 0, top: 0, color: '' };
+  for (const color of COLORS) {
+    const g = n.filter((c) => c.color === color);
+    const top = Math.max(0, ...g.map((c) => c.rank));
+    if (g.length > col.size || (g.length === col.size && top > col.top)) col = { size: g.length, top, color };
+  }
+  if (col.size >= 3) return { cat: 2, size: col.size, top: col.top, kick, name: `${col.size} ${col.color}` };
+  if (set.size === 2) return { cat: 1, size: 2, top: set.top, kick, name: `Pair of ${set.top}s` };
   return { cat: 0, size: 1, top: kick[0], kick, name: `High ${kick[0]}` };
 }
 export function compare(a: HandValue, b: HandValue): number {
@@ -130,22 +135,23 @@ export const points = (cards: Card[]) => cards.reduce((t, c) => t + (c.rank ?? 0
 // ---- the game ----
 export function createGame(seed: number, names: { id: string; name: string }[]): { state: State; events: Ev[] } {
   if (names.length < 2 || names.length > 5) throw new Error('2 to 5 players');
-  const s: State = { rng: seed | 0, players: [], deck: [], middle: [], round: 0, step: 0, phase: 'PLAY', lead: 0, proposers: [], offer: null, answers: {}, winners: [] };
+  const s: State = { rng: seed | 0, players: [], deck: [], middle: [], pot: 0, round: 0, step: 0, phase: 'PLAY', lead: 0, proposers: [], offer: null, answers: {}, winners: [] };
   s.deck = shuffle(s, fullDeck('m.'));
   s.players = names.map((p, i) => {
     const own = shuffle(s, fullDeck(`p${i}.`)).slice(0, CONFIG.numbered);
     const blanks = Array.from({ length: CONFIG.blanks }, (_, k) => ({ id: `p${i}.blank-${k + 1}`, rank: null, color: null }));
-    return { id: p.id, name: p.name, hand: [...own.sort((a, b) => a.rank! - b.rank!), ...blanks], played: [], playedThisStep: false, shown: 0, backedDown: false, stand: null, won: [] };
+    return { id: p.id, name: p.name, hand: [...own.sort((a, b) => a.rank! - b.rank!), ...blanks], played: [], playedThisStep: false, shown: 0, backedDown: false, stand: null, won: [], score: CONFIG.startScore };
   });
   const events: Ev[] = [];
   startRound(s, events);
   return { state: s, events };
 }
 
-const canPlay = (p: Player) => p.hand.length > 0;
+const canPlay = (p: Player) => p.hand.length > 0 && p.score >= CONFIG.entry;
 
 function startRound(s: State, ev: Ev[]): void {
-  if (s.deck.length < CONFIG.steps * CONFIG.flips || s.players.every((p) => !canPlay(p) )) return endGame(s, ev);
+  // the game ends when the middle deck runs out, or fewer than 2 players can afford to lay cards
+  if (s.deck.length < CONFIG.steps * CONFIG.flips || s.players.filter(canPlay).length < 2) return endGame(s, ev);
   s.round++; s.step = 0; s.offer = null; s.answers = {};
   for (const p of s.players) { p.played = []; p.shown = 0; p.backedDown = false; p.stand = null; }
   nextStep(s, ev);
@@ -163,8 +169,12 @@ function nextStep(s: State, ev: Ev[]): void {
   if (s.players.every((p) => p.playedThisStep)) return endStep(s, ev);
 }
 function endStep(s: State, ev: Ev[]): void {
-  for (const p of s.players) p.shown = p.played.length;
-  ev.push({ type: 'laid', counts: Object.fromEntries(s.players.map((p) => [p.id, p.played.length])), step: s.step });
+  const fees: Record<string, number> = {};
+  for (const p of s.players) {
+    if (p.played.length && !p.shown) { p.score -= CONFIG.entry; s.pot += CONFIG.entry; fees[p.id] = CONFIG.entry; }
+    p.shown = p.played.length;
+  }
+  ev.push({ type: 'laid', counts: Object.fromEntries(s.players.map((p) => [p.id, p.played.length])), step: s.step, fees, pot: s.pot });
   nextStep(s, ev);
 }
 const contenders = (s: State) => s.players.filter((p) => p.played.length > 0 && !p.backedDown);
@@ -178,10 +188,12 @@ function settle(s: State, ev: Ev[]): void {
   s.proposers = seats.filter((p) => p.played.length > 0).map((p) => p.id);
   s.phase = 'PROPOSE';
 }
-function take(s: State, ev: Ev[], p: Player, cards: Card[], why: 'alone' | 'showdown' | 'deal' | 'folds', spoils: Card[] = []) {
+function take(s: State, ev: Ev[], p: Player, cards: Card[], why: 'alone' | 'showdown' | 'deal' | 'folds', spoils: Card[] = [], pot = s.pot) {
   p.won.push(...cards, ...spoils);
+  p.score += points(cards) + points(spoils) + pot;
+  s.pot -= pot;
   s.middle = s.middle.filter((m) => !cards.includes(m));
-  ev.push({ type: 'take', player: p.id, cards, why, ...(spoils.length ? { spoils } : {}) });
+  ev.push({ type: 'take', player: p.id, cards, pot, why, ...(spoils.length ? { spoils } : {}) });
 }
 /** No deal: everyone still in shows or backs down, all at once. */
 function startStand(s: State, ev: Ev[]): void {
@@ -199,7 +211,8 @@ function resolveStand(s: State, ev: Ev[]): void {
 }
 function showdown(s: State, ev: Ev[]): void {
   const c = contenders(s);
-  const hands = Object.fromEntries(c.map((p) => [p.id, handValue(p.played)]));
+  // the middle cards count in everyone's hand
+  const hands = Object.fromEntries(c.map((p) => [p.id, handValue([...p.played, ...s.middle])]));
   let best = c[0];
   for (const p of c) if (compare(hands[p.id], hands[best.id]) > 0) best = p;
   const winners = c.filter((p) => compare(hands[p.id], hands[best.id]) === 0);
@@ -227,7 +240,7 @@ function endRound(s: State, ev: Ev[], cleared: boolean): void {
 }
 function endGame(s: State, ev: Ev[]): void {
   s.phase = 'OVER';
-  const pts = Object.fromEntries(s.players.map((p) => [p.id, points(p.won)]));
+  const pts = Object.fromEntries(s.players.map((p) => [p.id, p.score]));
   const top = Math.max(...Object.values(pts));
   s.winners = s.players.filter((p) => pts[p.id] === top).map((p) => p.id);
   ev.push({ type: 'over', points: pts, winners: s.winners });
@@ -253,6 +266,7 @@ export function apply(s: State, a: Action): Ev[] {
     if (new Set(a.cards).size !== a.cards.length) throw new Illegal('the same card twice');
     const cards = a.cards.map((id) => p.hand.find((c) => c.id === id));
     if (cards.some((c) => !c)) throw new Illegal("that card isn't in your hand");
+    if (a.cards.length && p.score < CONFIG.entry) throw new Illegal(`it costs ${CONFIG.entry} points to lay cards`);
     p.hand = p.hand.filter((c) => !a.cards.includes(c.id));
     p.played.push(...(cards as Card[]));
     p.playedThisStep = true;
@@ -285,9 +299,11 @@ export function apply(s: State, a: Action): Ev[] {
     if (accepted) {
       const give = s.offer!.give;
       ev.push({ type: 'deal', give });
-      for (const q of contenders(s)) {
+      // the pot is split evenly between everyone in the deal; odd points stay in the pot
+      const ins = contenders(s), share = Math.floor(s.pot / ins.length);
+      for (const q of ins) {
         const mine = s.middle.filter((m) => give[m.id] === q.id);
-        if (mine.length) take(s, ev, q, mine, 'deal');
+        take(s, ev, q, mine, 'deal', [], share);
       }
       endRound(s, ev, true);
     } else {
@@ -308,7 +324,7 @@ export function apply(s: State, a: Action): Ev[] {
 
 /** What one player may know. */
 export interface View {
-  me: string; phase: Phase; round: number; step: number; rounds: number; deckLeft: number;
+  me: string; phase: Phase; pot: number; round: number; step: number; rounds: number; deckLeft: number;
   middle: Card[];
   hand: Card[]; played: Card[];
   players: { id: string; name: string; handSize: number; laid: number; points: number; won: number; waiting: boolean; backedDown: boolean }[];
@@ -318,9 +334,9 @@ export function view(s: State, me: string): View {
   const p = s.players.find((x) => x.id === me)!;
   const waiting = toAct(s);
   return {
-    me, phase: s.phase, round: s.round, step: s.step, rounds: s.round + Math.floor(s.deck.length / (CONFIG.steps * CONFIG.flips)), deckLeft: s.deck.length,
+    me, phase: s.phase, pot: s.pot, round: s.round, step: s.step, rounds: s.round + Math.floor(s.deck.length / (CONFIG.steps * CONFIG.flips)), deckLeft: s.deck.length,
     middle: [...s.middle], hand: [...p.hand], played: [...p.played],
-    players: s.players.map((x) => ({ id: x.id, name: x.name, handSize: x.hand.length, laid: x.shown, points: points(x.won), won: x.won.length, waiting: waiting.includes(x.id), backedDown: x.backedDown })),
+    players: s.players.map((x) => ({ id: x.id, name: x.name, handSize: x.hand.length, laid: x.shown, points: x.score, won: x.won.length, waiting: waiting.includes(x.id), backedDown: x.backedDown })),
     offer: s.offer, myTurn: waiting.includes(me), winners: s.winners,
   };
 }

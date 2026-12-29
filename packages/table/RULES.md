@@ -5,16 +5,17 @@ A bluffing card game for 2 to 5 players. It's a Goofspiel (GOPS) variant: you bi
 ## The cards
 
 - **The middle deck:** 40 cards, numbered 2 to 11 in four colors: green, blue, red and yellow. Each is worth its number in points.
+- **Points:** everyone starts with **25 points**.
 - **Your hand:** 18 cards. That's 10 numbered cards, dealt at random from your own 40-card deck, and 8 blanks.
 
 ## A round
 
 1. **Flip** two middle cards.
-2. **Lay** 0 to 4 cards from your hand face down, everyone at the same time. Then everyone sees how many cards each player laid, but not which ones.
-3. **Deal.** If nobody laid cards, the middle stays for the next round. If only one player did, they take the middle. Otherwise, each player who laid cards gets one chance, in turn, to **offer a deal**: who takes which middle card. Everyone else who laid cards must accept. If they do, the middle is split that way and nobody shows.
+2. **Lay** 0 to 4 cards from your hand face down, everyone at the same time. **Laying cards costs 5 points**, paid into the pot. Laying none is free. You need at least 5 points to lay. Then everyone sees how many cards each player laid, but not which ones.
+3. **Deal.** If nobody laid cards, the middle stays for the next round. If only one player did, they take the middle. Otherwise, each player who laid cards gets one chance, in turn, to **offer a deal**: who takes which middle card. Everyone else who laid cards must accept. If they do, the middle is split that way, the pot is shared evenly (odd points stay in it), and nobody shows.
 4. **Show or back down.** If no deal is accepted, everyone still in chooses at the same time:
    - **Back down:** your laid cards are lost, and nobody scores them.
-   - **Show:** the best hand takes the middle. If only one player shows, they take the middle. If the best hands tie, or everyone backs down, the middle stays for the next round.
+   - **Show:** the best hand takes the middle and the pot. If only one player shows, they take both. If the best hands tie, or everyone backs down, the middle and the pot stay for the next round.
 5. **Battle.** The showdown winner attacks every numbered card the losers laid. For each, roll two dice: **at or above the card's number kills it**, and the winner scores it. A card that survives is discarded and nobody scores it.
 
    | Card | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
@@ -28,15 +29,16 @@ The first player who may offer a deal moves one seat to the left each round.
 
 ## The best hand
 
-Only the cards you laid count. Blanks count for nothing.
+Your hand is the cards you laid **plus the middle cards**, which count for everyone. Blanks count for nothing.
 
-1. **Pairs, trips, quads:** cards of the same number. More cards beat fewer, then the higher number.
-2. **Color match:** cards of the same color. More cards beat fewer, then the highest card in the group.
-3. **In a row:** numbers in a row. A longer run beats a shorter one, then the highest card in the run.
-4. **Highest card.**
+1. **3 of a kind:** three cards of the same number. Four beats three.
+2. **3 in a row:** three numbers in a row. A longer run beats a shorter one.
+3. **3 of a color:** three cards of the same color. More beats fewer.
+4. **Pair:** two cards of the same number.
+5. **High card.**
 
-Still tied? Compare all your numbered cards, highest first. Any numbered card beats a hand of blanks.
+The same kind of hand? The higher number wins (the top of the run, the highest card of the color). Still tied? Compare all your numbered cards, highest first.
 
 ## The end
 
-The game ends when the middle deck runs out, or when nobody has cards left to lay. Middle cards nobody won go unclaimed. Cards you kill in battle count too. **Most points wins.**
+The game ends when the middle deck runs out, or when fewer than two players can lay cards (out of cards, or under 5 points). Any pot left over is lost. Middle cards nobody won go unclaimed. **Most points wins.**

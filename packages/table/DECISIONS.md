@@ -7,7 +7,9 @@ The calls I made where the brief left room. Each can be changed.
 - **The cascade** (win > deal > back down > lose) comes from two rules: you can back down before the showdown, losing your cards without anyone scoring them, and the showdown winner battles the losers' numbered cards and scores the ones it kills. Losing can never beat backing down, since a surviving card is discarded, not returned.
 - **Battle:** two dice at or above a card's number kill it. On average, 5s to 7s are the riskiest cards to lose a showdown with: low cards die easily but are worth little, and high cards rarely die. Blanks are never attacked, and a tie means no battle.
 - **Your 10 numbered cards** are dealt at random from your own full deck, so everyone's hand is different and you can hold pairs. With 10 different numbers in every hand, there could be no pairs at all.
-- **Only your laid cards make your hand.** The middle cards are the prize, not part of anyone's hand.
+- **The middle cards count in everyone's hand,** including any carried over from earlier rounds. They are also the prize.
+- **Hand order** is as asked: 3 of a kind, 3 in a row, 3 of a color, pair, high card. Two in a row or two of a color no longer count. Note that with this deck 3 in a row is *more* common than 3 of a color (with 3 laid cards plus the board: about 31% against 23%), so it ranks above a rarer hand. Swapping the two would make the order match the odds.
+- **Entry fee:** 5 points once per round, however many cards you lay (blanks included), paid when the cards are revealed as laid. The pot goes with the middle: the winner, the last player in, or split evenly in a deal. Players under 5 points can't lay cards, and the game ends when fewer than two players can.
 - **Laid cards are used up,** win or lose, deal or no deal (as in GOPS).
 - **Deals:** every player with cards down gets one offer, in seat order. Every card in the middle must go to someone with cards down, and at least two players must get something. Everyone else who has cards down must accept.
 - **Ties and empty rounds:** the middle cards stay and add to the next round's prize, as in GOPS.
