@@ -3,7 +3,7 @@ import { botAct, makeBot, type Bot } from './bots';
 
 export const ME = 'me';
 const BOT_NAMES = ['Vex', 'Moss', 'Dutch', 'Kit'];
-const SAVE_KEY = 'under-the-table-4'; // scores, entry fee, shared board
+const SAVE_KEY = 'under-the-table-5'; // scores, entry fee, shared board
 
 export interface Line { id: number; round: number; ev: Ev }
 /** A moment to stop and look at: a showdown, a deal, or a lone taker. */
@@ -48,7 +48,7 @@ export class LocalGame {
     for (const e of ev) this.log.push({ id: ++this.n, round: this.state.round, ev: e });
     if (this.log.length > 400) this.log = this.log.slice(-400);
     // group what happened at the end of a round into one moment
-    const end = ev.findIndex((e) => e.type === 'reveal' || e.type === 'deal' || (e.type === 'take' && (e.why === 'alone' || e.why === 'folds')) || (e.type === 'carry' && (e.why === 'nobody' || e.why === 'folds')));
+    const end = ev.findIndex((e) => e.type === 'reveal' || e.type === 'deal' || (e.type === 'take' && (e.why === 'alone' || e.why === 'folds' || e.why === 'unopposed')) || (e.type === 'carry' && (e.why === 'nobody' || e.why === 'folds')));
     if (end >= 0) this.moments.push({ id: this.n, ev: ev[end], extra: ev.slice(end + 1) });
   }
 

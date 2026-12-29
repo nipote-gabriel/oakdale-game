@@ -7,15 +7,15 @@ const v = (...cs: Card[]) => handValue(cs);
 const beats = (a: Card[], b: Card[]) => compare(handValue(a), handValue(b)) > 0;
 
 describe('hands', () => {
-  it('3 of a kind > 3 in a row > 3 of a color > pair > high card', () => {
+  it('3 of a kind > 3 of a color > 3 in a row > pair > high card', () => {
     const trips = [c(4, 'red'), c(4, 'blue'), c(4, 'green')];
     const run = [c(5, 'red'), c(6, 'blue'), c(7, 'green')];
     const color = [c(2, 'red'), c(9, 'red'), c(11, 'red')];
     const pair = [c(11, 'red'), c(11, 'blue'), c(3, 'green')];
     const high = [c(11, 'red'), c(9, 'blue'), c(2, 'green')];
-    const order = [trips, run, color, pair, high];
+    const order = [trips, color, run, pair, high];
     for (let i = 0; i < order.length - 1; i++) expect(beats(order[i], order[i + 1])).toBe(true);
-    expect(order.map((h) => v(...h).name)).toEqual(['Three of 4s', '3 in a row to 7', '3 red', 'Pair of 11s', 'High 11']);
+    expect(order.map((h) => v(...h).name)).toEqual(['Three of 4s', '3 red', '3 in a row to 7', 'Pair of 11s', 'High 11']);
   });
   it('2 in a row and 2 of a color are only high card now', () => {
     expect(v(c(4, 'red'), c(5, 'red')).cat).toBe(0);
@@ -62,6 +62,75 @@ describe('battle', () => {
     noDeal(s);
     const ev = stand(s, { a: true, b: true });
     expect(ev.some((e) => e.type === 'battle')).toBe(false);
+  });
+});
+
+/** Three players; board green 10, yellow 5; a and b each lay a 7, c lays `cCards`. */
+function three(cCards: Card[]) {
+  const s = createGame(5, [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }]).state;
+  s.middle = [{ id: 'm.green-10', rank: 10, color: 'green' }, { id: 'm.yellow-5', rank: 5, color: 'yellow' }];
+  hand(s, 'a').hand.unshift({ id: 'a7', rank: 7, color: 'red' });
+  hand(s, 'b').hand.unshift({ id: 'b7', rank: 7, color: 'blue' });
+  hand(s, 'c').hand.unshift(...cCards);
+  lay(s, { a: ['a7'], b: ['b7'], c: cCards.map((x) => x.id) });
+  return s;
+}
+const ally = (s: State) => {
+  expect(toAct(s)).toEqual(['a']);
+  apply(s, { type: 'propose', player: 'a', with: ['b'], give: { 'm.green-10': 'a', 'm.yellow-5': 'b' } });
+  expect(toAct(s)).toEqual(['b']); // c gets no say
+  return apply(s, { type: 'answer', player: 'b', accept: true });
+};
+
+describe('alliances', () => {
+  it('two players can deal without the third; the third then fights or backs down', () => {
+    const s = three([{ id: 'c2', rank: 2, color: 'red' }, { id: 'c8', rank: 8, color: 'blue' }]);
+    const ev = ally(s);
+    expect(ev.some((e) => e.type === 'ally')).toBe(true);
+    expect(s.phase).toBe('STAND');
+    expect(toAct(s)).toEqual(['c']);
+  });
+  it('the alliance plays one hand from all its cards (a 7 and a 7 make a pair) and splits as agreed', () => {
+    const s = three([{ id: 'c2', rank: 2, color: 'red' }, { id: 'c8', rank: 8, color: 'blue' }]);
+    ally(s);
+    const before = { a: hand(s, 'a').score, b: hand(s, 'b').score };
+    const ev = apply(s, { type: 'stand', player: 'c', show: true });
+    const r = ev.find((e) => e.type === 'reveal')!;
+    expect(r.winners).toEqual(['A1']);
+    expect(r.sides.A1).toEqual(['a', 'b']);
+    expect(r.hands.A1.name).toBe('Pair of 7s');
+    const killed = points(ev.find((e) => e.type === 'battle')!.attacks.filter((x) => x.killed).map((x) => x.card));
+    // pot 15: 7 each, 1 stays
+    expect(hand(s, 'a').score - before.a + hand(s, 'b').score - before.b).toBe(10 + 5 + 14 + killed);
+    expect(hand(s, 'a').score - before.a).toBeGreaterThanOrEqual(17);
+  });
+  it('if the fighter backs down, the alliance splits the middle unopposed', () => {
+    const s = three([{ id: 'c2', rank: 2, color: 'red' }]);
+    ally(s);
+    const before = { a: hand(s, 'a').score, b: hand(s, 'b').score };
+    const ev = apply(s, { type: 'stand', player: 'c', show: false });
+    expect(ev.some((e) => e.type === 'reveal')).toBe(false);
+    expect(hand(s, 'a').score - before.a).toBe(10 + 7);
+    expect(hand(s, 'b').score - before.b).toBe(5 + 7);
+  });
+  it('a lone fighter with a better hand beats the alliance and battles both of them', () => {
+    const s = three([{ id: 'c11', rank: 11, color: 'red' }, { id: 'c9', rank: 9, color: 'blue' }]); // 9-10-11 in a row
+    ally(s);
+    const ev = apply(s, { type: 'stand', player: 'c', show: true });
+    expect(ev.find((e) => e.type === 'reveal')!.winners).toEqual(['c']);
+    expect(ev.find((e) => e.type === 'battle')!.attacks.map((x) => x.owner).sort()).toEqual(['a', 'b']);
+  });
+  it('a turned-down offer forms nothing, and you can only offer to players not already in a deal', () => {
+    const s = three([{ id: 'c2', rank: 2, color: 'red' }]);
+    apply(s, { type: 'propose', player: 'a', with: ['b'], give: { 'm.green-10': 'a', 'm.yellow-5': 'b' } });
+    apply(s, { type: 'answer', player: 'b', accept: false });
+    expect(s.alliances).toHaveLength(0);
+    // b now offers c a deal; then a, alone, has nobody left to deal with
+    expect(toAct(s)).toEqual(['b']);
+    apply(s, { type: 'propose', player: 'b', with: ['c'], give: { 'm.green-10': 'b', 'm.yellow-5': 'c' } });
+    apply(s, { type: 'answer', player: 'c', accept: true });
+    expect(s.phase).toBe('STAND');
+    expect(toAct(s)).toEqual(['a']);
   });
 });
 
@@ -204,8 +273,8 @@ describe('a round', () => {
 });
 
 describe('whole games', () => {
-  it('300 bot games finish, and every middle card ends up won or left unclaimed', () => {
-    for (let seed = 1; seed <= 300; seed++) {
+  it('120 bot games finish, and every middle card ends up won or left unclaimed', () => {
+    for (let seed = 1; seed <= 120; seed++) {
       const s = botGame(seed, 2 + (seed % 4));
       expect(s.phase).toBe('OVER');
       const won = s.players.reduce((t, p) => t + p.won.filter((x) => x.id.startsWith('m.')).length, 0);

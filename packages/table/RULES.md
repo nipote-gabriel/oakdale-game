@@ -12,10 +12,12 @@ A bluffing card game for 2 to 5 players. It's a Goofspiel (GOPS) variant: you bi
 
 1. **Flip** two middle cards.
 2. **Lay** 0 to 4 cards from your hand face down, everyone at the same time. **Laying cards costs 5 points**, paid into the pot. Laying none is free. You need at least 5 points to lay. Then everyone sees how many cards each player laid, but not which ones.
-3. **Deal.** If nobody laid cards, the middle stays for the next round. If only one player did, they take the middle. Otherwise, each player who laid cards gets one chance, in turn, to **offer a deal**: who takes which middle card. Everyone else who laid cards must accept. If they do, the middle is split that way, the pot is shared evenly (odd points stay in it), and nobody shows.
-4. **Show or back down.** If no deal is accepted, everyone still in chooses at the same time:
-   - **Back down:** your laid cards are lost, and nobody scores them.
-   - **Show:** the best hand takes the middle and the pot. If only one player shows, they take both. If the best hands tie, or everyone backs down, the middle and the pot stay for the next round.
+3. **Deals.** If nobody laid cards, the middle stays for the next round. If only one player did, they take the middle. Otherwise, in turn, each player who laid cards and isn't in a deal yet may **offer a deal to any players they choose** (who are also in and not yet in a deal), saying who takes which middle card. **Only the players offered the deal answer**, so nobody left out can veto it. There can be several alliances.
+   - **A deal with everyone still in:** the middle is split that way, the pot is shared evenly (odd points stay in it), and nobody shows.
+   - **Otherwise it's an alliance.** Its members play **one hand made from all their laid cards** plus the middle. If it wins, they split the middle as agreed and share the pot evenly. Cards they kill in battle go one at a time to whichever member has gained the least so far.
+4. **Fight or back down.** Everyone not in a deal chooses at the same time:
+   - **Back down:** you lose the cards you laid, and nobody scores them.
+   - **Fight:** you play your own hand. The best hand (an alliance's combined hand, or a lone fighter's) takes the middle and the pot. If only one side is left, it takes both. If the best hands tie, or everyone backs down, the middle and the pot stay for the next round.
 5. **Battle.** The showdown winner attacks every numbered card the losers laid. For each, roll two dice: **at or above the card's number kills it**, and the winner scores it. A card that survives is discarded and nobody scores it.
 
    | Card | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
@@ -32,8 +34,8 @@ The first player who may offer a deal moves one seat to the left each round.
 Your hand is the cards you laid **plus the middle cards**, which count for everyone. Blanks count for nothing.
 
 1. **3 of a kind:** three cards of the same number. Four beats three.
-2. **3 in a row:** three numbers in a row. A longer run beats a shorter one.
-3. **3 of a color:** three cards of the same color. More beats fewer.
+2. **3 of a color:** three cards of the same color. More beats fewer.
+3. **3 in a row:** three numbers in a row. A longer run beats a shorter one.
 4. **Pair:** two cards of the same number.
 5. **High card.**
 
